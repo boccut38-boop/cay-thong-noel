@@ -292,9 +292,9 @@
         const visited = new Uint8Array(w * h);
         const queue = [];
 
-        const isNearWhite = (idx) => {
+        const isOuterWhite = (idx) => {
           const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
-          return a > 10 && r >= 236 && g >= 236 && b >= 236;
+          return a > 10 && r >= 238 && g >= 238 && b >= 238;
         };
 
         for (let x = 0; x < w; x++) {
@@ -312,7 +312,7 @@
           if (p < 0 || p >= w * h || visited[p]) continue;
           visited[p] = 1;
           const px = p * 4;
-          if (!isNearWhite(px)) continue;
+          if (!isOuterWhite(px)) continue;
           data[px + 3] = 0;
 
           const col = p % w;
@@ -321,20 +321,6 @@
           if (col < w - 1) queue.push(p + 1);
           if (row > 0) queue.push(p - w);
           if (row < h - 1) queue.push(p + w);
-        }
-
-        const padX = Math.floor(w * 0.16);
-        const padY = Math.floor(h * 0.16);
-        for (let row = padY; row < h - padY; row++) {
-          for (let col = padX; col < w - padX; col++) {
-            const px = (row * w + col) * 4;
-            const r = data[px], g = data[px + 1], b = data[px + 2];
-            const isLightGrayCheck =
-              Math.max(r, g, b) - Math.min(r, g, b) <= 14 && r >= 185;
-            if (isNearWhite(px) || isLightGrayCheck) {
-              data[px + 3] = 0;
-            }
-          }
         }
 
         octx.putImageData(imgData, 0, 0);
@@ -679,18 +665,18 @@
       ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
       ctx.restore();
 
-      // 2. Lớp khung viền bám khít kích thước ảnh (có thể bật/tắt)
       if (!showFrameBorder) return;
 
-      const padX = Math.max(3, Math.min(7, Math.round(cw * 0.055)));
-      const padY = Math.max(4, Math.min(9, Math.round(ch * 0.055)));
+      // 2. Lớp khung viền bám sát kích thước ảnh + viền dự phòng nếu sprite chưa sẵn sàng
+      const padX = Math.max(4, Math.min(8, Math.round(cw * 0.06)));
+      const padY = Math.max(5, Math.min(10, Math.round(ch * 0.06)));
       if (sprite && sprite.width > 0 && sprite.height > 0) {
         const fw = cw + padX * 2;
         const fh = ch + padY * 2;
         ctx.drawImage(sprite, -fw / 2, -fh / 2, fw, fh);
       } else {
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#e8f6ff";
+        ctx.lineWidth = 2.5;
         ctx.strokeRect(x - 3, y - 3, cw + 6, ch + 6);
       }
     }
@@ -764,7 +750,6 @@
       ctx.save();
       ctx.translate(gx, gy + bob);
 
-      // Bóng tiếp xúc 3D trên mặt tuyết
       const shGrad = ctx.createRadialGradient(0, 3, 1, 0, 3, gw * 0.72);
       shGrad.addColorStop(0, "rgba(12, 22, 38, 0.58)");
       shGrad.addColorStop(1, "rgba(12, 22, 38, 0)");
@@ -773,7 +758,6 @@
       ctx.ellipse(0, 3, gw * 0.72, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Thân hộp tô đậm & có độ chuyển sáng tối 3D
       const bodyTop = -gh + 7;
       const bodyH = gh - 7;
       ctx.fillStyle = boxColor;
@@ -788,7 +772,6 @@
       ctx.roundRect(-gw / 2, bodyTop, gw, bodyH, 3.5);
       ctx.stroke();
 
-      // Nắp hộp
       const lidH = Math.max(6, Math.round(gh * 0.26));
       ctx.fillStyle = boxColor;
       ctx.beginPath();
@@ -799,13 +782,11 @@
       ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
       ctx.fillRect(-gw / 2 - 2.5, bodyTop + 1, gw + 5, 2.2);
 
-      // Ruy-băng dọc & ngang
       const rw = Math.max(4, Math.round(gw * 0.18));
       ctx.fillStyle = ribbonColor;
       ctx.fillRect(-rw / 2, bodyTop - lidH + 2, rw, bodyH + lidH - 2);
       ctx.fillRect(-gw / 2, bodyTop + bodyH * 0.42, gw, Math.max(3.5, rw * 0.85));
 
-      // Nơ dày trên nắp
       const bowY = bodyTop - lidH + 1;
       ctx.strokeStyle = ribbonColor;
       ctx.lineWidth = 2.7;
@@ -817,9 +798,7 @@
       ctx.restore();
     }
 
-    // Đồi tuyết dày, mượt và có chiều sâu ánh sáng/bóng 3D
     function drawHillsAndSnowman(timeSec) {
-      // 1. Khối đồi nền xa dày & sâu
       const hillFar = ctx.createLinearGradient(0, H * 0.70, 0, H);
       hillFar.addColorStop(0, "#688bb8");
       hillFar.addColorStop(0.55, "#47658d");
@@ -835,7 +814,6 @@
       ctx.fillStyle = hillFar;
       ctx.fill();
 
-      // 2. Lớp đồi tuyết giữa dày dặn có ánh sáng chiếu từ trên xuống
       const hillMid = ctx.createLinearGradient(0, H * 0.74, 0, H);
       hillMid.addColorStop(0, "#cfe6ff");
       hillMid.addColorStop(0.32, "#9bc0ea");
@@ -854,7 +832,6 @@
       ctx.fillStyle = hillMid;
       ctx.fill();
 
-      // Ánh sáng 3D dọc sống đồi giữa
       ctx.save();
       ctx.shadowColor = "rgba(225, 244, 255, 0.7)";
       ctx.shadowBlur = 8;
@@ -865,14 +842,12 @@
       ctx.stroke();
       ctx.restore();
 
-      // Vệt bóng 3D mềm dưới gờ đồi giữa tạo độ dày
       ctx.beginPath();
       midRidge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + 3.5) : ctx.lineTo(x, y + 3.5)));
       ctx.strokeStyle = "rgba(46, 72, 108, 0.32)";
       ctx.lineWidth = 4;
       ctx.stroke();
 
-      // Cụm hộp quà quanh chân tuyết
       const giftSpecs = [
         { x: W * 0.15, w: 26, h: 22, c: "#e63946", r: "#ffe699", p: 0.2 },
         { x: W * 0.23, w: 22, h: 19, c: "#2a9d8f", r: "#ffd166", p: 1.1 },
@@ -886,7 +861,6 @@
         drawGiftBox(g.x, gy, g.w, g.h, g.c, g.r, timeSec, g.p);
       }
 
-      // Người tuyết
       const sx = W * 0.885;
       const sy = H * 0.768 + 16 * Math.sin(sx * 0.0072 - 0.35) + 4 * Math.sin(sx * 0.016 + 0.8) - 3;
       const breath = Math.sin(timeSec * 2.2);
@@ -1006,7 +980,6 @@
 
       ctx.restore();
 
-      // 3. Lớp tuyết mặt trước dày & nổi khối 3D
       const hillFront = ctx.createLinearGradient(0, H * 0.815, 0, H);
       hillFront.addColorStop(0, "#b8d7f8");
       hillFront.addColorStop(0.45, "#83a8d4");
@@ -1030,7 +1003,6 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // 4. Lớp tuyết tiền cảnh sát đáy cho dày nền
       const hillNear = ctx.createLinearGradient(0, H * 0.88, 0, H);
       hillNear.addColorStop(0, "#cbe4ff");
       hillNear.addColorStop(0.6, "#8db0db");
@@ -1127,7 +1099,6 @@
       return size;
     }
 
-    // Tên người chạy từ dưới gốc cây lên từng dòng
     function computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur) {
       const targetY = topY + idx * lineGap;
       const lineStart = idx * stepDur;
@@ -1196,16 +1167,6 @@
       }
 
       ctx.restore();
-    }
-
-    function isNearActiveText(x, y, padX = 24, padY = 18) {
-      for (const b of activeTextBoxes) {
-        if (b.alpha <= 0.15) continue;
-        if (Math.abs(x - b.x) < b.halfW + padX && Math.abs(y - b.y) < b.halfH + padY) {
-          return true;
-        }
-      }
-      return false;
     }
 
     function drawBackground() {
@@ -1359,7 +1320,6 @@
       updateActiveTextBoxes(t);
       drawPyramidText(t);
 
-      // Chữ Giáng sinh / Merry Christmas rơi từ trên xuống như cũ
       if (t >= T_NAME_END) {
         const wishGroundY = H * 0.725;
         const wishVanishY = H * 0.76;
