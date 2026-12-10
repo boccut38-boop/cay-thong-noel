@@ -115,8 +115,8 @@
       border: 1px solid rgba(205, 232, 255, 0.36);
       color: #f4faff;
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
+      padding: 6px 11px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       backdrop-filter: blur(6px);
@@ -217,6 +217,7 @@
             Thêm ảnh rơi
             <input type="file" id="photoInput" accept="image/*" multiple />
           </label>
+          <button id="frameModeBtn">Khung: Tự động</button>
           <button id="editWishBtn">Sửa chữ rơi</button>
           <button id="clearPhotoBtn" style="display:none;">Bỏ ảnh</button>
         </div>
@@ -248,11 +249,19 @@
     const T_TREE_END = 4.8;
     const T_NAME_END = 7.2;
 
-    const PHOTO_W = 102;
-    const PHOTO_H = 136;
-    const PHOTO_GROUND_Y = H * 0.745;
+    const PHOTO_W = 104;
+    const PHOTO_H = 138;
+    const PHOTO_GROUND_Y = H * 0.725;
     const PHOTO_AVG_SPEED = 42;
     const PHOTO_STAGGER_Y = 205;
+
+    const FRAME_MODES = [
+      { id: "auto", label: "Khung: Tự động" },
+      { id: "deckle", label: "Khung: Giấy xé" },
+      { id: "music", label: "Khung: Xanh nhạc" },
+      { id: "newspaper", label: "Khung: Báo cũ" },
+    ];
+    let frameModeIdx = 0;
 
     let targetName = "Anh Thư";
     let customWishPool = ["Merry Christmas", "Giáng sinh an lành"];
@@ -296,7 +305,7 @@
 
     function pickSafePhotoX(y) {
       const halfTree = getTreeHalfWidthAtY(y);
-      const margin = PHOTO_W * 0.5 + 14;
+      const margin = PHOTO_W * 0.5 + 16;
       const centerX = W * 0.5;
       const leftMin = margin;
       const leftMax = centerX - halfTree - margin;
@@ -316,8 +325,8 @@
     }
 
     function isOverlappingExistingPhoto(candidateX, candidateY, ignoreItem = null) {
-      const minDx = PHOTO_W + 14;
-      const minDy = PHOTO_H + 20;
+      const minDx = PHOTO_W + 16;
+      const minDy = PHOTO_H + 22;
       for (const other of fallingPhotos) {
         if (other === ignoreItem) continue;
         if (Math.abs(other.x - candidateX) < minDx && Math.abs(other.y - candidateY) < minDy) {
@@ -397,29 +406,30 @@
       });
     }
 
-    const snowDots = Array.from({ length: 240 }, (_, i) => {
-      const farLayer = i < 95;
+    // Lớp tuyết bay bổng nhiều tầng kiểu video chill
+    const snowDots = Array.from({ length: 300 }, (_, i) => {
+      const farLayer = i < 120;
       return {
         x: Math.random() * W,
         y: Math.random() * H * 0.80,
-        vy: farLayer ? 15 + Math.random() * 18 : 28 + Math.random() * 44,
-        vx: (Math.random() - 0.5) * (farLayer ? 9 : 18),
-        r: farLayer ? 0.8 + Math.random() * 1.1 : 1.4 + Math.random() * 2.3,
-        alpha: farLayer ? 0.24 + Math.random() * 0.28 : 0.46 + Math.random() * 0.5,
+        vy: farLayer ? 13 + Math.random() * 15 : 25 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * (farLayer ? 11 : 22),
+        r: farLayer ? 0.75 + Math.random() * 1.1 : 1.3 + Math.random() * 2.4,
+        alpha: farLayer ? 0.24 + Math.random() * 0.28 : 0.46 + Math.random() * 0.52,
         phase: Math.random() * Math.PI * 2,
       };
     });
 
-    const snowFlakes = Array.from({ length: 38 }, (_, i) => {
+    const snowFlakes = Array.from({ length: 48 }, (_, i) => {
       const sizeTier = i % 3;
-      const baseSize = sizeTier === 0 ? 5.5 + Math.random() * 2.5
-        : sizeTier === 1 ? 8.5 + Math.random() * 3.5
-        : 12 + Math.random() * 4.5;
+      const baseSize = sizeTier === 0 ? 5.0 + Math.random() * 2.4
+        : sizeTier === 1 ? 8.0 + Math.random() * 3.4
+        : 11.5 + Math.random() * 4.5;
       return {
-        x: 16 + Math.random() * (W - 32),
+        x: 14 + Math.random() * (W - 28),
         y: Math.random() * H * 0.78 - 30,
-        vy: 18 + Math.random() * 22,
-        sway: 8 + Math.random() * 12,
+        vy: 16 + Math.random() * 20,
+        sway: 9 + Math.random() * 13,
         freq: 0.7 + Math.random() * 0.85,
         phase: Math.random() * Math.PI * 2,
         rot: Math.random() * Math.PI * 2,
@@ -450,6 +460,16 @@
       };
     }
 
+    const AUTO_FRAME_CYCLE = ["deckle", "music", "newspaper"];
+
+    function resolveFrameStyle(orderIdx) {
+      const mode = FRAME_MODES[frameModeIdx].id;
+      if (mode === "auto") {
+        return AUTO_FRAME_CYCLE[orderIdx % AUTO_FRAME_CYCLE.length];
+      }
+      return mode;
+    }
+
     function spawnFallingPhoto(img, orderIdx = 0, customY = null, ignoreItem = null) {
       const startY = customY !== null
         ? customY
@@ -464,10 +484,7 @@
         sway: 3.5 + Math.random() * 3.5,
         freq: 0.85 + Math.random() * 0.45,
         phase: Math.random() * Math.PI * 2,
-        rot: (Math.random() - 0.5) * 0.08,
-        dwellTimer: 0,
-        fadeTimer: 0,
-        landed: false,
+        rot: (Math.random() - 0.5) * 0.06,
       };
     }
 
@@ -480,9 +497,9 @@
       const shownCount = getTargetPhotoCount();
       if (shownCount === 0) return 17;
       const lastStartY = 95 + (shownCount - 1) * PHOTO_STAGGER_Y;
-      const travelDist = PHOTO_GROUND_Y + PHOTO_H * 0.5 + lastStartY;
+      const travelDist = PHOTO_GROUND_Y + PHOTO_H * 0.65 + lastStartY;
       const fallSec = travelDist / PHOTO_AVG_SPEED;
-      return Math.ceil(T_NAME_END + fallSec + 1.4);
+      return Math.ceil(T_NAME_END + fallSec + 1.2);
     }
 
     function updateTrimTip() {
@@ -517,24 +534,103 @@
 
     resetFallingItems();
 
-    function drawRoundRectPath(c2d, x, y, w, h, r) {
-      if (typeof c2d.roundRect === "function") {
-        c2d.beginPath();
-        c2d.roundRect(x, y, w, h, r);
-        return;
-      }
-      const rad = Math.min(r, w / 2, h / 2);
+    function traceRaggedRectPath(c2d, x, y, w, h, amp, step, seed) {
       c2d.beginPath();
-      c2d.moveTo(x + rad, y);
-      c2d.lineTo(x + w - rad, y);
-      c2d.quadraticCurveTo(x + w, y, x + w, y + rad);
-      c2d.lineTo(x + w, y + h - rad);
-      c2d.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      c2d.lineTo(x + rad, y + h);
-      c2d.quadraticCurveTo(x, y + h, x, y + h - rad);
-      c2d.lineTo(x, y + rad);
-      c2d.quadraticCurveTo(x, y, x + rad, y);
+      let idx = 0;
+      const nTop = Math.max(4, Math.round(w / step));
+      for (let i = 0; i <= nTop; i++) {
+        const px = x + (w * i) / nTop;
+        const j = i === 0 || i === nTop ? 0 : Math.sin(seed * 3.1 + idx * 2.3) * amp;
+        if (i === 0) c2d.moveTo(px, y + j);
+        else c2d.lineTo(px, y + j);
+        idx++;
+      }
+      const nRight = Math.max(4, Math.round(h / step));
+      for (let i = 1; i <= nRight; i++) {
+        const py = y + (h * i) / nRight;
+        const j = i === nRight ? 0 : Math.cos(seed * 2.7 + idx * 2.1) * amp;
+        c2d.lineTo(x + w + j, py);
+        idx++;
+      }
+      const nBot = Math.max(4, Math.round(w / step));
+      for (let i = 1; i <= nBot; i++) {
+        const px = x + w - (w * i) / nBot;
+        const j = i === nBot ? 0 : Math.sin(seed * 4.3 + idx * 1.9) * amp;
+        c2d.lineTo(px, y + h + j);
+        idx++;
+      }
+      const nLeft = Math.max(4, Math.round(h / step));
+      for (let i = 1; i <= nLeft; i++) {
+        const py = y + h - (h * i) / nLeft;
+        const j = i === nLeft ? 0 : Math.cos(seed * 1.9 + idx * 2.5) * amp;
+        c2d.lineTo(x + j, py);
+        idx++;
+      }
       c2d.closePath();
+    }
+
+    function drawFramedPhotoCard(p, dims, cw, ch) {
+      const x = -cw / 2;
+      const y = -ch / 2;
+      const iw = dims.w;
+      const ih = dims.h;
+      const scale = Math.max(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const seed = p.orderIdx + 1.7;
+      const styleId = resolveFrameStyle(p.orderIdx);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fillRect(x - 6, y - 6, cw + 12, ch + 12);
+      ctx.restore();
+
+      if (styleId === "deckle") {
+        ctx.save();
+        ctx.fillStyle = "rgba(244, 249, 255, 0.96)";
+        traceRaggedRectPath(ctx, x - 7, y - 7, cw + 14, ch + 14, 2.2, 8, seed);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(180, 205, 232, 0.85)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      } else if (styleId === "music") {
+        ctx.save();
+        ctx.fillStyle = "#b9dcf7";
+        ctx.fillRect(x - 8, y - 8, cw + 16, ch + 16);
+        ctx.strokeStyle = "#4d84b8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 6.5, y - 6.5, cw + 13, ch + 13);
+        ctx.fillStyle = "#4d84b8";
+        ctx.beginPath();
+        ctx.arc(x - 4, y - 4, 2.2, 0, Math.PI * 2);
+        ctx.arc(x + cw + 4, y + ch + 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.fillStyle = "#e8e3d8";
+        traceRaggedRectPath(ctx, x - 8, y - 8, cw + 16, ch + 16, 3.2, 7, seed + 4);
+        ctx.fill();
+        ctx.strokeStyle = "#2b2b2b";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ảnh vuông góc 90 độ bên trong khung
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, ch);
+      ctx.clip();
+      ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
+      ctx.restore();
+
+      ctx.strokeStyle = styleId === "music" ? "#d9f0ff" : "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, cw, ch);
     }
 
     function drawSnowflake6(fl) {
@@ -981,70 +1077,40 @@
       ctx.restore();
 
       const cw = PHOTO_W, ch = PHOTO_H;
+      const fadeStartY = PHOTO_GROUND_Y - 68;
+      const vanishY = PHOTO_GROUND_Y + 26;
+
       for (let i = 0; i < fallingPhotos.length; i++) {
         const p = fallingPhotos[i];
-        if (!p.landed) {
-          const nextY = p.y + p.vy * dt;
-          const swayX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
-          if (!isOverlappingExistingPhoto(swayX, nextY, p)) {
-            p.y = nextY;
-          }
-          if (p.y >= PHOTO_GROUND_Y) {
-            p.y = PHOTO_GROUND_Y;
-            p.landed = true;
-            p.dwellTimer = 1.25;
-            p.fadeTimer = 0.85;
-          }
+        const nextY = p.y + p.vy * dt;
+        const swayX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
+        if (!isOverlappingExistingPhoto(swayX, nextY, p)) {
+          p.y = nextY;
         } else {
-          if (p.dwellTimer > 0) {
-            p.dwellTimer -= dt;
-          } else {
-            p.fadeTimer -= dt;
-            if (p.fadeTimer <= 0) {
-              const nextImg = uploadedImages.length > 0
-                ? uploadedImages[Math.floor(Math.random() * uploadedImages.length)]
-                : p.img;
-              const resp = spawnFallingPhoto(nextImg, p.orderIdx, -115 - Math.random() * 80, p);
-              Object.assign(p, resp);
-              continue;
-            }
-          }
+          p.y += p.vy * 0.45 * dt;
         }
-        const curX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
-        const outAlpha = p.landed && p.dwellTimer <= 0 ? Math.max(0, p.fadeTimer / 0.85) : 1.0;
+
+        if (p.y >= vanishY) {
+          const nextImg = uploadedImages.length > 0
+            ? uploadedImages[Math.floor(Math.random() * uploadedImages.length)]
+            : p.img;
+          const resp = spawnFallingPhoto(nextImg, p.orderIdx, -115 - Math.random() * 80, p);
+          Object.assign(p, resp);
+          continue;
+        }
+
+        const groundFade = p.y <= fadeStartY
+          ? 1.0
+          : Math.max(0, 1 - (p.y - fadeStartY) / Math.max(1, vanishY - fadeStartY));
+
         const dims = getDrawableSize(p.img);
         if (!dims) continue;
 
         ctx.save();
-        ctx.globalAlpha = fadeIn * 0.98 * outAlpha;
-        ctx.translate(curX, p.y);
+        ctx.globalAlpha = fadeIn * 0.98 * groundFade;
+        ctx.translate(swayX, p.y);
         ctx.rotate(p.rot);
-
-        const x = -cw / 2, y = -ch / 2;
-
-        ctx.save();
-        ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = "rgba(240, 250, 255, 0.94)";
-        drawRoundRectPath(ctx, x - 3.5, y - 3.5, cw + 7, ch + 7, 16);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        drawRoundRectPath(ctx, x, y, cw, ch, 13);
-        ctx.clip();
-
-        const iw = dims.w, ih = dims.h;
-        const scale = Math.max(cw / iw, ch / ih);
-        const dw = iw * scale, dh = ih * scale;
-        ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
-        ctx.restore();
-
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-        ctx.lineWidth = 2;
-        drawRoundRectPath(ctx, x, y, cw, ch, 13);
-        ctx.stroke();
-
+        drawFramedPhotoCard(p, dims, cw, ch);
         ctx.restore();
       }
     }
@@ -1111,7 +1177,7 @@
           fl.rot += fl.vrot * dt;
           if (fl.y > H * 0.76) {
             fl.y = -24;
-            fl.x = 20 + Math.random() * (W - 40);
+            fl.x = 14 + Math.random() * (W - 28);
           }
           drawSnowflake6(fl);
         }
@@ -1194,6 +1260,12 @@
       t = T_NAME_END + 0.05;
       lastTime = performance.now();
       updateTimelineUI();
+    };
+
+    const frameModeBtn = document.getElementById("frameModeBtn");
+    frameModeBtn.onclick = () => {
+      frameModeIdx = (frameModeIdx + 1) % FRAME_MODES.length;
+      frameModeBtn.textContent = FRAME_MODES[frameModeIdx].label;
     };
 
     function toggleFx() {
