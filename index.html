@@ -223,7 +223,7 @@
         </div>
 
         <div class="trim-tip" id="trimTip">
-          Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s rơi chữ & ảnh
+          Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s chữ lên & ảnh rơi
         </div>
       </div>
     </div>
@@ -255,7 +255,6 @@
     const PHOTO_AVG_SPEED = 42;
     const PHOTO_STAGGER_Y = 205;
 
-    // 3 khung đầu + 13 khung sau lấy đúng tên file ông gửi
     const FRAME_SOURCES = [
       { id: "f01", label: "1. Khung 1", file: "frame1.jpg" },
       { id: "f02", label: "2. Khung 2", file: "frame2.jpg" },
@@ -274,7 +273,6 @@
     const FRAME_MODES = [{ id: "auto", label: "Khung: Tự động" }, ...FRAME_SOURCES];
     let frameModeIdx = 0;
 
-    // Tách nền trắng bao quanh khung sticker để viền khung nổi lên trên ảnh
     const loadedFrameSprites = new Map();
 
     function keyOutOuterWhite(img) {
@@ -322,19 +320,20 @@
           if (row > 0) queue.push(p - w);
           if (row < h - 1) queue.push(p + w);
         }
-    const padX = Math.floor(w * 0.16);
-    const padY = Math.floor(h * 0.16);
-    for (let row = padY; row < h - padY; row++) {
-      for (let col = padX; col < w - padX; col++) {
-        const px = (row * w + col) * 4;
-        const r = data[px], g = data[px + 1], b = data[px + 2];
-        const isLightGrayCheck =
-          Math.max(r, g, b) - Math.min(r, g, b) <= 14 && r >= 185;
-        if (isNearWhite(px) || isLightGrayCheck) {
-          data[px + 3] = 0;
+
+        const padX = Math.floor(w * 0.16);
+        const padY = Math.floor(h * 0.16);
+        for (let row = padY; row < h - padY; row++) {
+          for (let col = padX; col < w - padX; col++) {
+            const px = (row * w + col) * 4;
+            const r = data[px], g = data[px + 1], b = data[px + 2];
+            const isLightGrayCheck =
+              Math.max(r, g, b) - Math.min(r, g, b) <= 14 && r >= 185;
+            if (isNearWhite(px) || isLightGrayCheck) {
+              data[px + 3] = 0;
+            }
+          }
         }
-      }
-    }
 
         octx.putImageData(imgData, 0, 0);
       } catch (_) {}
@@ -399,9 +398,35 @@
       return Math.pow(u, 0.92) * TREE_MAX_R;
     }
 
-    function pickSafePhotoX(y) {
+    function getDrawableSize(img) {
+      if (!img) return null;
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) return null;
+      return { w, h };
+    }
+
+    function getCardSizeForImage(dims) {
+      if (!dims) return { cw: PHOTO_W, ch: PHOTO_H };
+      const aspect = dims.w / dims.h;
+      const maxW = 114;
+      const maxH = 142;
+      const minW = 78;
+      const minH = 84;
+      let cw, ch;
+      if (aspect >= 1) {
+        cw = Math.min(maxW, Math.max(minW, Math.round(PHOTO_W * 1.02)));
+        ch = Math.min(maxH, Math.max(minH, Math.round(cw / Math.min(1.35, Math.max(0.85, aspect)))));
+      } else {
+        ch = Math.min(maxH, Math.max(minH, Math.round(PHOTO_H * 0.96)));
+        cw = Math.min(maxW, Math.max(minW, Math.round(ch * Math.min(0.95, Math.max(0.68, aspect)))));
+      }
+      return { cw, ch };
+    }
+
+    function pickSafePhotoX(y, cardW = PHOTO_W) {
       const halfTree = getTreeHalfWidthAtY(y);
-      const margin = PHOTO_W * 0.5 + 18;
+      const margin = cardW * 0.5 + 16;
       const centerX = W * 0.5;
       const leftMin = margin;
       const leftMax = centerX - halfTree - margin;
@@ -420,30 +445,34 @@
       return chosen[0] + Math.random() * (chosen[1] - chosen[0]);
     }
 
-    function isOverlappingExistingPhoto(candidateX, candidateY, ignoreItem = null) {
-      const minDx = PHOTO_W + 20;
-      const minDy = PHOTO_H + 26;
+    function isOverlappingExistingPhoto(candidateX, candidateY, ignoreItem = null, cardW = PHOTO_W, cardH = PHOTO_H) {
+      const minDx = cardW + 18;
+      const minDy = cardH + 22;
       for (const other of fallingPhotos) {
         if (other === ignoreItem) continue;
-        if (Math.abs(other.x - candidateX) < minDx && Math.abs(other.y - candidateY) < minDy) {
+        const odims = getDrawableSize(other.img);
+        const oSize = getCardSizeForImage(odims);
+        const reqDx = Math.max(minDx, (oSize.cw + cardW) * 0.5 + 16);
+        const reqDy = Math.max(minDy, (oSize.ch + cardH) * 0.5 + 20);
+        if (Math.abs(other.x - candidateX) < reqDx && Math.abs(other.y - candidateY) < reqDy) {
           return true;
         }
       }
       return false;
     }
 
-    function findNonOverlappingPhotoPos(desiredY, ignoreItem = null) {
+    function findNonOverlappingPhotoPos(desiredY, ignoreItem = null, cardW = PHOTO_W, cardH = PHOTO_H) {
       let y = desiredY;
       for (let yAttempt = 0; yAttempt < 10; yAttempt++) {
         for (let xAttempt = 0; xAttempt < 14; xAttempt++) {
-          const x = pickSafePhotoX(y);
-          if (!isOverlappingExistingPhoto(x, y, ignoreItem)) {
+          const x = pickSafePhotoX(y, cardW);
+          if (!isOverlappingExistingPhoto(x, y, ignoreItem, cardW, cardH)) {
             return { x, y };
           }
         }
-        y -= PHOTO_H + 30;
+        y -= cardH + 28;
       }
-      return { x: pickSafePhotoX(y), y };
+      return { x: pickSafePhotoX(y, cardW), y };
     }
 
     const LIGHT_PALETTE = [
@@ -534,6 +563,7 @@
       };
     });
 
+    // Chữ trồi từ dưới lên, lướt nhẹ qua khung hình và tan dần khi lên cao
     function spawnFallingWish(initialY = null) {
       const text = customWishPool[Math.floor(Math.random() * customWishPool.length)];
       const leftSide = Math.random() < 0.5;
@@ -543,12 +573,12 @@
       return {
         text,
         x,
-        y: initialY !== null ? initialY : -24 - Math.random() * 160,
-        vy: 30 + Math.random() * 16,
+        y: initialY !== null ? initialY : (H * 0.76 + Math.random() * 120),
+        vy: 28 + Math.random() * 14,
         sway: 7 + Math.random() * 8,
         freq: 0.85 + Math.random() * 0.6,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.82 + Math.random() * 0.16,
+        alpha: 0.86 + Math.random() * 0.12,
         dwellTimer: 0,
         fadeTimer: 0,
         landed: false,
@@ -564,10 +594,12 @@
     }
 
     function spawnFallingPhoto(img, orderIdx = 0, customY = null, ignoreItem = null) {
+      const dims = getDrawableSize(img);
+      const { cw, ch } = getCardSizeForImage(dims);
       const startY = customY !== null
         ? customY
         : (-95 - orderIdx * PHOTO_STAGGER_Y - Math.random() * 30);
-      const pos = findNonOverlappingPhotoPos(startY, ignoreItem);
+      const pos = findNonOverlappingPhotoPos(startY, ignoreItem, cw, ch);
       return {
         img,
         orderIdx,
@@ -602,17 +634,17 @@
       const shownCount = getTargetPhotoCount();
       if (shownCount > 0) {
         tipEl.textContent =
-          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s rơi ${shownCount} ảnh (quay đủ ~${estSec}s)`;
+          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s chữ lên & ${shownCount} ảnh rơi (~${estSec}s)`;
       } else {
         tipEl.textContent =
-          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s rơi chữ (quay đủ ~${estSec}s)`;
+          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s chữ bay lên (quay đủ ~${estSec}s)`;
       }
     }
 
     function resetFallingItems() {
       fallingWishes.length = 0;
       for (let i = 0; i < 6; i++) {
-        fallingWishes.push(spawnFallingWish(-30 - i * 135));
+        fallingWishes.push(spawnFallingWish(H * 0.72 + i * 95));
       }
       fallingPhotos.length = 0;
       const shownCount = getTargetPhotoCount();
@@ -627,6 +659,7 @@
 
     resetFallingItems();
 
+    // Khung bám sát kích thước ảnh và co giãn viền theo từng ảnh để không bị viền to quá khổ
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const x = -cw / 2;
       const y = -ch / 2;
@@ -638,7 +671,7 @@
       const frameId = resolveFrameId(p.orderIdx);
       const sprite = loadedFrameSprites.get(frameId);
 
-      // 1. Ảnh vuông góc nằm dưới lớp khung viền
+      // 1. Ảnh nằm dưới lớp khung viền
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, cw, ch);
@@ -646,15 +679,26 @@
       ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
       ctx.restore();
 
-      // 2. Lớp khung viền nằm trên ảnh (sticker/nơ/mép khung có thể khuất nhẹ góc ảnh)
-      const padX = 14;
-      const padY = 18;
+      // 2. Lớp khung viền bám khít kích thước ảnh (viền mỏng gọn, không phình quá khổ)
+      const padX = Math.max(4, Math.min(9, Math.round(cw * 0.065)));
+      const padY = Math.max(5, Math.min(11, Math.round(ch * 0.065)));
       if (sprite && sprite.width > 0 && sprite.height > 0) {
-        ctx.drawImage(sprite, x - padX, y - padY, cw + padX * 2, ch + padY * 2);
+        const imgAspect = cw / ch;
+        const sprAspect = sprite.width / sprite.height;
+        let fw = cw + padX * 2;
+        let fh = ch + padY * 2;
+        if (Math.abs(imgAspect - sprAspect) > 0.35) {
+          if (sprAspect > imgAspect) {
+            fh = Math.min(fh * 1.08, fw / sprAspect * 1.06);
+          } else {
+            fw = Math.min(fw * 1.08, fh * sprAspect * 1.06);
+          }
+        }
+        ctx.drawImage(sprite, -fw / 2, -fh / 2, fw, fh);
       } else {
         ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(x - 4, y - 4, cw + 8, ch + 8);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 3, y - 3, cw + 6, ch + 6);
       }
     }
 
@@ -722,14 +766,61 @@
       ctx.fill();
     }
 
+    function drawGiftBox(gx, gy, gw, gh, boxColor, ribbonColor, timeSec, phase) {
+      const bob = Math.sin(timeSec * 2.1 + phase) * 1.1;
+      ctx.save();
+      ctx.translate(gx, gy + bob);
+
+      // Bóng đổ trên tuyết
+      ctx.fillStyle = "rgba(22, 36, 58, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, gw * 0.58, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thân hộp
+      const bodyTop = -gh + 6;
+      const bodyH = gh - 6;
+      ctx.fillStyle = boxColor;
+      ctx.beginPath();
+      ctx.roundRect(-gw / 2, bodyTop, gw, bodyH, 3);
+      ctx.fill();
+
+      // Nắp hộp
+      const lidH = Math.max(5, Math.round(gh * 0.24));
+      ctx.fillStyle = boxColor;
+      ctx.beginPath();
+      ctx.roundRect(-gw / 2 - 2, bodyTop - lidH + 2, gw + 4, lidH, 2.5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fillRect(-gw / 2 - 2, bodyTop - lidH + 2, gw + 4, 2);
+
+      // Ruy-băng dọc & ngang
+      const rw = Math.max(3, Math.round(gw * 0.16));
+      ctx.fillStyle = ribbonColor;
+      ctx.fillRect(-rw / 2, bodyTop - lidH + 2, rw, bodyH + lidH - 2);
+      ctx.fillRect(-gw / 2, bodyTop + bodyH * 0.42, gw, Math.max(2.5, rw * 0.75));
+
+      // Nơ trên nắp
+      const bowY = bodyTop - lidH + 1;
+      ctx.strokeStyle = ribbonColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(-rw * 0.85, bowY - 2.5, rw * 0.9, 3.2, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(rw * 0.85, bowY - 2.5, rw * 0.9, 3.2, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
     function drawHillsAndSnowman(timeSec) {
-      const hillFar = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.88);
+      // Đồi tuyết xa lớp 1
+      const hillFar = ctx.createLinearGradient(0, H * 0.71, 0, H * 0.88);
       hillFar.addColorStop(0, "#5c7ca6");
       hillFar.addColorStop(1, "#3b5478");
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.745 - 16 * Math.sin(x * 0.009 + 0.5) - 7 * Math.cos(x * 0.018);
+        const y = H * 0.742 - 17 * Math.sin(x * 0.009 + 0.5) - 7 * Math.cos(x * 0.018);
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
@@ -737,6 +828,22 @@
       ctx.fillStyle = hillFar;
       ctx.fill();
 
+      // Đồi tuyết phụ bên trái cho dày tầng
+      const hillLeft = ctx.createLinearGradient(0, H * 0.73, 0, H * 0.90);
+      hillLeft.addColorStop(0, "#9abae2");
+      hillLeft.addColorStop(1, "#55749c");
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W * 0.62; x += 12) {
+        const y = H * 0.762 + 12 * Math.cos(x * 0.011 + 0.4);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W * 0.62, H);
+      ctx.closePath();
+      ctx.fillStyle = hillLeft;
+      ctx.fill();
+
+      // Đồi tuyết giữa
       const hillMid = ctx.createLinearGradient(0, H * 0.75, 0, H * 0.92);
       hillMid.addColorStop(0, "#b4d0f0");
       hillMid.addColorStop(0.55, "#89aad4");
@@ -760,6 +867,21 @@
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
+      // Cụm hộp quà Noel quanh gốc cây thông & trên sườn đồi
+      const giftSpecs = [
+        { x: W * 0.25, w: 22, h: 18, c: "#d93848", r: "#ffe394", p: 0.2 },
+        { x: W * 0.31, w: 17, h: 15, c: "#2e8b67", r: "#ffd479", p: 1.1 },
+        { x: W * 0.37, w: 20, h: 16, c: "#3b7dd8", r: "#fff2be", p: 2.0 },
+        { x: W * 0.62, w: 21, h: 17, c: "#e07a2d", r: "#fff0b8", p: 0.7 },
+        { x: W * 0.68, w: 18, h: 20, c: "#c93456", r: "#9ee6ff", p: 1.6 },
+        { x: W * 0.74, w: 16, h: 14, c: "#499e6e", r: "#ffe699", p: 2.5 },
+      ];
+      for (const g of giftSpecs) {
+        const gy = H * 0.772 + 19 * Math.sin(g.x * 0.0075 - 0.5) + 6 * Math.sin(g.x * 0.02 + 1.1) + 3;
+        drawGiftBox(g.x, gy, g.w, g.h, g.c, g.r, timeSec, g.p);
+      }
+
+      // Người tuyết
       const sx = W * 0.872;
       const sy = H * 0.772 + 19 * Math.sin(sx * 0.0075 - 0.5) - 3;
       const breath = Math.sin(timeSec * 2.2);
@@ -879,6 +1001,7 @@
 
       ctx.restore();
 
+      // Đồi tuyết trước lớp 1
       const hillFront = ctx.createLinearGradient(0, H * 0.83, 0, H);
       hillFront.addColorStop(0, "#94b3da");
       hillFront.addColorStop(1, "#57759c");
@@ -891,6 +1014,21 @@
       ctx.lineTo(W, H);
       ctx.closePath();
       ctx.fillStyle = hillFront;
+      ctx.fill();
+
+      // Đồi tuyết tiền cảnh sát mép dưới
+      const hillNear = ctx.createLinearGradient(0, H * 0.88, 0, H);
+      hillNear.addColorStop(0, "#bfd9f7");
+      hillNear.addColorStop(1, "#6f8eb6");
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 12) {
+        const y = H * 0.892 + 10 * Math.cos(x * 0.011 - 0.8);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = hillNear;
       ctx.fill();
     }
 
@@ -996,24 +1134,21 @@
         const measuredW = ctx.measureText(lineStr).width;
         const ty = topY + idx * lineGap + yOffsetRise * (1 - idx / Math.max(1, totalLines));
         activeTextBoxes.push({
-          cx: W * 0.5,
-          cy: ty,
-          halfW: measuredW * 0.5 + 16,
-          halfH: lineFontSize * 0.62 + 6,
+          x: W * 0.5,
+          y: ty,
+          halfW: measuredW * 0.5 + 10,
+          halfH: lineFontSize * 0.58 + 5,
           alpha,
         });
       }
       ctx.restore();
     }
 
-    function drawPyramidName(timeSec) {
-      activeTextBoxes = [];
+    function drawPyramidText(timeSec) {
       if (timeSec < T_TREE_END) return;
-
       const elapsed = timeSec - T_TREE_END;
       const { totalLines, baseSize, lineGap, topY } = getNameLayout();
       const stepDur = Math.min(0.32, Math.max(0.11, 2.0 / Math.max(1, totalLines)));
-
       const riseP = Math.min(1, elapsed / 0.75);
       const easeRise = 1 - Math.pow(1 - riseP, 3);
       const yOffsetRise = (1 - easeRise) * 60;
@@ -1025,165 +1160,85 @@
       for (let idx = 0; idx < totalLines; idx++) {
         const lineStart = idx * stepDur;
         if (elapsed < lineStart) continue;
-
         const age = elapsed - lineStart;
         const alpha = Math.min(1, age / 0.24);
-        const popScale = 0.92 + 0.08 * Math.min(1, age / 0.24);
-
         const lineStr = pyramidLines[idx];
         const lineFontSize = getFittedLineFontSize(lineStr, baseSize);
-        ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-        const measuredW = ctx.measureText(lineStr).width;
-
         const ty = topY + idx * lineGap + yOffsetRise * (1 - idx / Math.max(1, totalLines));
 
-        activeTextBoxes.push({
-          cx: W * 0.5,
-          cy: ty,
-          halfW: measuredW * 0.5 + 16,
-          halfH: lineFontSize * 0.62 + 6,
-          alpha,
-        });
-
-        ctx.save();
-        ctx.translate(W * 0.5, ty);
-        ctx.scale(popScale, popScale);
-        ctx.globalAlpha = alpha;
-
-        const backGrad = ctx.createRadialGradient(0, 0, 3, 0, 0, Math.max(28, measuredW * 0.62));
-        backGrad.addColorStop(0, "rgba(8, 16, 30, 0.76)");
-        backGrad.addColorStop(1, "rgba(8, 16, 30, 0)");
-        ctx.fillStyle = backGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, measuredW * 0.62 + 8, lineFontSize * 0.68, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.shadowColor = "rgba(165, 222, 255, 0.65)";
-        ctx.shadowBlur = 11;
-        ctx.fillStyle = "rgba(8, 16, 30, 0.9)";
-        ctx.fillText(lineStr, 1.5, 2);
-
-        ctx.fillStyle = "#f9fdff";
-        ctx.fillText(lineStr, 0, 0);
-        ctx.restore();
+        ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
+        ctx.globalAlpha = alpha * 0.96;
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(155, 218, 255, 0.92)";
+        ctx.shadowBlur = 14;
+        ctx.fillText(lineStr, W * 0.5, ty);
+        ctx.shadowBlur = 0;
       }
 
       ctx.restore();
     }
 
-    function getDrawableSize(img) {
-      if (!img) return null;
-      if (typeof img.naturalWidth === "number" && typeof img.naturalHeight === "number") {
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-          return { w: img.naturalWidth, h: img.naturalHeight };
+    function isNearActiveText(x, y, padX = 24, padY = 18) {
+      for (const b of activeTextBoxes) {
+        if (b.alpha <= 0.15) continue;
+        if (Math.abs(x - b.x) < b.halfW + padX && Math.abs(y - b.y) < b.halfH + padY) {
+          return true;
         }
       }
-      if (typeof img.width === "number" && typeof img.height === "number") {
-        if (img.width > 0 && img.height > 0) {
-          return { w: img.width, h: img.height };
-        }
-      }
-      return null;
+      return false;
     }
 
-    function drawFallingWishesAndPhotos(dt, timeSec) {
-      if (timeSec < T_NAME_END) return;
-      const fadeIn = Math.min(1, (timeSec - T_NAME_END) / 0.6);
+    function drawBackground() {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0.00, "#050b18");
+      sky.addColorStop(0.45, "#0d1b33");
+      sky.addColorStop(0.75, "#193052");
+      sky.addColorStop(1.00, "#24426b");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
 
-      ctx.save();
-      ctx.font = '600 15.5px "Quicksand", "Montserrat", sans-serif';
-      ctx.textAlign = "center";
-      const groundLimitY = H * 0.768;
-      for (const w of fallingWishes) {
-        if (!w.landed) {
-          w.y += w.vy * dt;
-          if (w.y >= groundLimitY) {
-            w.y = groundLimitY;
-            w.landed = true;
-            w.dwellTimer = 1.65;
-            w.fadeTimer = 0.85;
-          }
-        } else {
-          if (w.dwellTimer > 0) {
-            w.dwellTimer -= dt;
-          } else {
-            w.fadeTimer -= dt;
-            if (w.fadeTimer <= 0) {
-              Object.assign(w, spawnFallingWish(-28 - Math.random() * 110));
-              continue;
-            }
-          }
-        }
-        const curX = w.x + Math.sin(timeSec * w.freq + w.phase) * w.sway;
-        const outAlpha = w.landed && w.dwellTimer <= 0 ? Math.max(0, w.fadeTimer / 0.85) : 1.0;
-        const inTreeCenter = Math.abs(curX - W * 0.5) < 95 && w.y > TREE_TOP_Y + 45 && w.y < TREE_BOT_Y - 30;
-        const a = w.alpha * fadeIn * outAlpha * (inTreeCenter ? 0.16 : 1.0);
-        ctx.fillStyle = `rgba(10, 20, 36, ${a * 0.6})`;
-        ctx.fillText(w.text, curX + 1, w.y + 1.5);
-        ctx.fillStyle = `rgba(235, 247, 255, ${a})`;
-        ctx.fillText(w.text, curX, w.y);
-      }
-      ctx.restore();
-
-      const cw = PHOTO_W, ch = PHOTO_H;
-      const fadeStartY = PHOTO_GROUND_Y - 68;
-      const vanishY = PHOTO_GROUND_Y + 26;
-
-      for (let i = 0; i < fallingPhotos.length; i++) {
-        const p = fallingPhotos[i];
-        const nextY = p.y + p.vy * dt;
-        const swayX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
-        if (!isOverlappingExistingPhoto(swayX, nextY, p)) {
-          p.y = nextY;
-        } else {
-          p.y += p.vy * 0.45 * dt;
-        }
-
-        if (p.y >= vanishY) {
-          const nextImg = uploadedImages.length > 0
-            ? uploadedImages[Math.floor(Math.random() * uploadedImages.length)]
-            : p.img;
-          const resp = spawnFallingPhoto(nextImg, p.orderIdx, -115 - Math.random() * 80, p);
-          Object.assign(p, resp);
-          continue;
-        }
-
-        const groundFade = p.y <= fadeStartY
-          ? 1.0
-          : Math.max(0, 1 - (p.y - fadeStartY) / Math.max(1, vanishY - fadeStartY));
-
-        const dims = getDrawableSize(p.img);
-        if (!dims) continue;
-
-        ctx.save();
-        ctx.globalAlpha = fadeIn * 0.98 * groundFade;
-        ctx.translate(swayX, p.y);
-        ctx.rotate(p.rot);
-        drawFramedPhotoCard(p, dims, cw, ch);
-        ctx.restore();
-      }
+      const glow = ctx.createRadialGradient(W * 0.5, H * 0.50, 20, W * 0.5, H * 0.50, 320);
+      glow.addColorStop(0, "rgba(72, 130, 205, 0.20)");
+      glow.addColorStop(1, "rgba(13, 27, 51, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
     }
 
-    const progressRow = document.getElementById("progressRow");
-    const phaseLabel = document.getElementById("phaseLabel");
-    const trackFill = document.getElementById("trackFill");
-    const actionPills = document.getElementById("actionPills");
-    const clearPhotoBtn = document.getElementById("clearPhotoBtn");
-    const photoCountHint = document.getElementById("photoCountHint");
+    function updateUiState() {
+      const progressRow = document.getElementById("progressRow");
+      const actionPills = document.getElementById("actionPills");
+      const phaseLabel = document.getElementById("phaseLabel");
+      const trackFill = document.getElementById("trackFill");
+      const clearPhotoBtn = document.getElementById("clearPhotoBtn");
+      const photoCountHint = document.getElementById("photoCountHint");
+      const frameModeBtn = document.getElementById("frameModeBtn");
 
-    function updateTimelineUI() {
+      if (photoCountHint) {
+        photoCountHint.textContent = uploadedImages.length > 0
+          ? `Đang dùng ${uploadedImages.length} ảnh`
+          : "Chưa thêm ảnh";
+      }
+      if (clearPhotoBtn) {
+        clearPhotoBtn.style.display = uploadedImages.length > 0 ? "inline-block" : "none";
+      }
+      if (frameModeBtn) {
+        frameModeBtn.textContent = FRAME_MODES[frameModeIdx].label;
+      }
+
       if (t < T_NAME_END) {
         progressRow.classList.remove("hidden");
         actionPills.classList.add("hidden");
-        const pct = Math.min(100, (t / T_NAME_END) * 100);
-        trackFill.style.width = `${pct}%`;
-
         if (t < T_SNOW_END) {
           phaseLabel.textContent = "Tuyết rơi";
+          trackFill.style.width = `${Math.min(100, (t / T_SNOW_END) * 33)}%`;
         } else if (t < T_TREE_END) {
-          phaseLabel.textContent = "Lộc tuyết dựng cây";
+          phaseLabel.textContent = "Dựng cây thông";
+          const p = (t - T_SNOW_END) / (T_TREE_END - T_SNOW_END);
+          trackFill.style.width = `${33 + p * 34}%`;
         } else {
-          phaseLabel.textContent = "Hiện tên của bạn";
+          phaseLabel.textContent = "Hiện tên";
+          const p = (t - T_TREE_END) / (T_NAME_END - T_TREE_END);
+          trackFill.style.width = `${67 + p * 33}%`;
         }
       } else {
         progressRow.classList.add("hidden");
@@ -1191,287 +1246,333 @@
       }
     }
 
-    function loop(now) {
+    function render(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       t += dt;
 
-      updateTimelineUI();
+      drawBackground();
 
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-      skyGrad.addColorStop(0, "#070f1d");
-      skyGrad.addColorStop(0.55, "#0e1d36");
-      skyGrad.addColorStop(0.82, "#172c4e");
-      skyGrad.addColorStop(1, "#1e375e");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      if (fxEnabled) {
-        for (const d of snowDots) {
+      const snowVisP = Math.min(1, t / 0.8);
+      for (const d of snowDots) {
+        if (fxEnabled) {
           d.y += d.vy * dt;
-          d.x = (d.x + (d.vx + 10 * Math.sin(t * 1.3 + d.phase)) * dt + W) % W;
-          if (d.y > H * 0.79) {
-            d.y = -12;
+          d.x += (d.vx + Math.sin(t * 1.4 + d.phase) * 7) * dt;
+          if (d.y > H * 0.80) {
+            d.y = -8;
             d.x = Math.random() * W;
           }
-          ctx.fillStyle = `rgba(225, 242, 255, ${d.alpha})`;
-          ctx.beginPath();
-          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (d.x < -10) d.x = W + 10;
+          if (d.x > W + 10) d.x = -10;
         }
+        const tw = 0.78 + 0.22 * Math.sin(t * 2.5 + d.phase);
+        ctx.fillStyle = `rgba(225, 245, 255, ${d.alpha * tw * snowVisP})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-        for (const fl of snowFlakes) {
+      for (const fl of snowFlakes) {
+        if (fxEnabled) {
           fl.y += fl.vy * dt;
-          fl.x += Math.cos(t * fl.freq + fl.phase) * fl.sway * dt;
+          fl.x += Math.sin(t * fl.freq + fl.phase) * fl.sway * dt;
           fl.rot += fl.vrot * dt;
-          if (fl.y > H * 0.76) {
-            fl.y = -24;
+          if (fl.y > H * 0.78) {
+            fl.y = -18 - Math.random() * 24;
             fl.x = 14 + Math.random() * (W - 28);
           }
-          drawSnowflake6(fl);
+          if (fl.x < 12) fl.x = W - 12;
+          if (fl.x > W - 12) fl.x = 12;
         }
+        ctx.save();
+        ctx.globalAlpha = snowVisP;
+        drawSnowflake6(fl);
+        ctx.restore();
       }
-
-      const treeAuraVis = Math.max(0, Math.min(1, (t - T_SNOW_END) / 1.4));
-      drawTreeAura(t, treeAuraVis);
 
       drawHillsAndSnowman(t);
-      updateActiveTextBoxes(t);
 
-      const spiralFade = Math.max(0.18, 1 - Math.max(0, (t - (T_TREE_END - 0.5)) * 0.55));
+      const treeStart = T_SNOW_END + 0.35;
+      const treeVisP = Math.max(0, Math.min(1, (t - treeStart) / 0.9));
+      drawTreeAura(t, treeVisP);
+
+      for (const pt of coneParticles) {
+        if (t < pt.t0) continue;
+        const age = t - pt.t0;
+        const appear = Math.min(1, age / 0.45);
+        const depthFactor = 0.68 + 0.32 * ((pt.depth + 1) * 0.5);
+        const twinkle = pt.isOrnament
+          ? 0.84 + 0.16 * Math.sin(t * 3.8 + pt.phase)
+          : 0.72 + 0.28 * Math.sin(t * 2.4 + pt.phase);
+        const alpha = appear * depthFactor * twinkle;
+        if (alpha <= 0.02) continue;
+
+        ctx.fillStyle = `rgba(${pt.colorRgb}, ${Math.min(1, alpha)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (0.78 + 0.22 * depthFactor), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       for (let i = 0; i < spiralParticles.length; i++) {
         const sp = spiralParticles[i];
-        if (sp.t0 > t) continue;
-        const shimmer = 0.76 + 0.24 * Math.sin(t * 9 + i * 0.15);
-        const a = Math.min(1, (0.58 + 0.35 * sp.depth) * shimmer * spiralFade);
-        ctx.fillStyle = `rgba(218, 244, 255, ${a})`;
+        if (t < sp.t0) continue;
+        const age = t - sp.t0;
+        const appear = Math.min(1, age / 0.32);
+        const depthFactor = 0.62 + 0.38 * ((sp.depth + 1) * 0.5);
+        const pulse = 0.8 + 0.2 * Math.sin(t * 4.5 - i * 0.18);
+        const alpha = appear * depthFactor * pulse;
+        if (alpha <= 0.02) continue;
+
+        ctx.fillStyle = `rgba(225, 246, 255, ${Math.min(1, alpha)})`;
         ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.depth > 0.25 ? 2.1 : 1.25, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, 1.9 * depthFactor, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      for (const p of coneParticles) {
-        if (p.t0 > t) continue;
-        const twinkle = p.isOrnament
-          ? 0.55 + 0.45 * Math.sin(t * 5.8 + p.phase)
-          : 0.68 + 0.32 * Math.sin(t * 4.5 + p.phase);
-        let dimFactor = 1.0;
-        for (let b = 0; b < activeTextBoxes.length; b++) {
-          const box = activeTextBoxes[b];
-          const nx = Math.abs(p.x - box.cx) / box.halfW;
-          const ny = Math.abs(p.y - box.cy) / box.halfH;
-          if (nx < 1 && ny < 1) {
-            const edge = Math.max(nx, ny);
-            const localDim = 0.12 + 0.88 * Math.pow(edge, 1.4);
-            dimFactor = Math.min(dimFactor, 1 - box.alpha * (1 - localDim));
+      const starVisP = Math.max(0, Math.min(1, (t - (T_TREE_END - 0.85)) / 0.65));
+      drawStar(W * 0.5, TREE_TOP_Y - 14, t, starVisP);
+
+      updateActiveTextBoxes(t);
+      drawPyramidText(t);
+
+      // Chữ đi từ dưới lên mượt mà
+      if (t >= T_NAME_END) {
+        const wishTopFadeY = H * 0.14;
+        const wishVanishY = H * 0.05;
+        ctx.save();
+        ctx.font = '700 13.5px "Quicksand", "Montserrat", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let i = 0; i < fallingWishes.length; i++) {
+          const wItem = fallingWishes[i];
+          if (fxEnabled) {
+            wItem.y -= wItem.vy * dt;
           }
+          const swayX = wItem.x + Math.sin(t * wItem.freq + wItem.phase) * wItem.sway;
+
+          const bottomFade = Math.min(1, Math.max(0, (H * 0.82 - wItem.y) / 45));
+          const topFade = wItem.y >= wishTopFadeY
+            ? 1.0
+            : Math.max(0, 1 - (wishTopFadeY - wItem.y) / Math.max(1, wishTopFadeY - wishVanishY));
+          const fadeMul = Math.min(bottomFade, topFade);
+
+          if (wItem.y < wishVanishY || fadeMul <= 0.01) {
+            const resp = spawnFallingWish(H * 0.75 + Math.random() * 65);
+            Object.assign(wItem, resp);
+            continue;
+          }
+
+          ctx.globalAlpha = wItem.alpha * fadeMul;
+          ctx.fillStyle = "#f2f9ff";
+          ctx.shadowColor = "rgba(145, 210, 255, 0.72)";
+          ctx.shadowBlur = 9;
+          ctx.fillText(wItem.text, swayX, wItem.y);
+          ctx.shadowBlur = 0;
         }
-        const baseAlpha = (p.isOrnament ? 0.72 + 0.24 * p.depth : 0.58 + 0.34 * p.depth) * dimFactor;
-        const a = Math.min(1, Math.max(0.03, baseAlpha * twinkle));
-        ctx.fillStyle = `rgba(${p.colorRgb}, ${a})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.restore();
       }
 
-      drawPyramidName(t);
+      if (t >= T_NAME_END && fallingPhotos.length > 0) {
+        const fadeStartY = PHOTO_GROUND_Y - 26;
+        const vanishY = PHOTO_GROUND_Y + PHOTO_H * 0.48;
 
-      const starP = Math.max(0, Math.min(1, (t - (T_SNOW_END + 1.95)) / 0.65));
-      drawStar(W * 0.5, TREE_TOP_Y - 16, t, starP);
+        for (let i = 0; i < fallingPhotos.length; i++) {
+          const p = fallingPhotos[i];
+          const dims = getDrawableSize(p.img);
+          const { cw, ch } = getCardSizeForImage(dims);
 
-      if (fxEnabled) {
-        drawFallingWishesAndPhotos(dt, t);
+          if (fxEnabled) {
+            p.y += p.vy * dt;
+          }
+
+          const swayX = p.x + Math.sin(t * p.freq + p.phase) * p.sway;
+          const fadeIn = Math.min(1, Math.max(0, (p.y + ch * 0.5 + 30) / 55));
+
+          if (p.y > vanishY) {
+            const resp = spawnFallingPhoto(p.img, p.orderIdx, -85 - Math.random() * 25, p);
+            Object.assign(p, resp);
+            continue;
+          }
+
+          const groundFade = p.y <= fadeStartY
+            ? 1.0
+            : Math.max(0, 1 - (p.y - fadeStartY) / Math.max(1, vanishY - fadeStartY));
+
+          if (!dims) continue;
+
+          ctx.save();
+          ctx.globalAlpha = fadeIn * 0.98 * groundFade;
+          ctx.translate(swayX, p.y);
+          ctx.rotate(p.rot);
+          drawFramedPhotoCard(p, dims, cw, ch);
+          ctx.restore();
+        }
       }
 
-      requestAnimationFrame(loop);
+      updateUiState();
+      requestAnimationFrame(render);
     }
 
-    function startNewTree() {
-      targetName = document.getElementById("nameInput").value.trim() || "Anh Thư";
+    function restartAnimation() {
+      t = 0;
+      lastTime = performance.now();
       pyramidLines = makePyramidLines(targetName);
-      t = 0;
-      lastTime = performance.now();
       resetFallingItems();
-      updateTimelineUI();
+      updateUiState();
     }
 
-    document.getElementById("createBtn").onclick = startNewTree;
-    document.getElementById("nameInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") startNewTree();
+    document.getElementById("createBtn").addEventListener("click", () => {
+      const val = document.getElementById("nameInput").value.trim();
+      targetName = val || "Anh Thư";
+      document.getElementById("nameInput").value = targetName;
+      restartAnimation();
     });
-    document.getElementById("replayBtn").onclick = () => {
-      t = 0;
-      lastTime = performance.now();
-      resetFallingItems();
-      updateTimelineUI();
-    };
-    document.getElementById("skipBtn").onclick = () => {
-      t = T_NAME_END + 0.05;
-      lastTime = performance.now();
-      updateTimelineUI();
-    };
 
-    const frameModeBtn = document.getElementById("frameModeBtn");
-    frameModeBtn.onclick = () => {
-      frameModeIdx = (frameModeIdx + 1) % FRAME_MODES.length;
-      frameModeBtn.textContent = FRAME_MODES[frameModeIdx].label;
-    };
+    document.getElementById("nameInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        document.getElementById("createBtn").click();
+      }
+    });
 
-    function toggleFx() {
+    document.getElementById("skipBtn").addEventListener("click", () => {
+      if (t < T_NAME_END) {
+        t = T_NAME_END;
+        updateUiState();
+      }
+    });
+
+    function syncFxLabels() {
+      const txt = fxEnabled ? "Tắt hiệu ứng" : "Bật hiệu ứng";
+      document.getElementById("toggleFxBtn").textContent = txt;
+      document.getElementById("toggleFxBtn2").textContent = txt;
+    }
+
+    document.getElementById("toggleFxBtn").addEventListener("click", () => {
       fxEnabled = !fxEnabled;
-      const label = fxEnabled ? "Tắt hiệu ứng" : "Bật hiệu ứng";
-      document.getElementById("toggleFxBtn").textContent = label;
-      document.getElementById("toggleFxBtn2").textContent = label;
-    }
-    document.getElementById("toggleFxBtn").onclick = toggleFx;
-    document.getElementById("toggleFxBtn2").onclick = toggleFx;
+      syncFxLabels();
+    });
 
-    function compressForSafari(img) {
-      const dims = getDrawableSize(img);
-      if (!dims) return null;
-      const iw = dims.w;
-      const ih = dims.h;
-      const maxSide = 360;
-      const scale = Math.min(1, maxSide / Math.max(iw, ih));
-      const tw = Math.max(1, Math.round(iw * scale));
-      const th = Math.max(1, Math.round(ih * scale));
-      const off = document.createElement("canvas");
-      off.width = tw;
-      off.height = th;
-      const octx = off.getContext("2d");
-      if (!octx) return img;
-      octx.drawImage(img, 0, 0, tw, th);
-      return off;
-    }
+    document.getElementById("toggleFxBtn2").addEventListener("click", () => {
+      fxEnabled = !fxEnabled;
+      syncFxLabels();
+    });
 
-    document.getElementById("photoInput").onchange = (e) => {
-      const files = Array.from(e.target.files || []).slice(0, 8);
-      if (!files.length) return;
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      restartAnimation();
+    });
+
+    document.getElementById("photoInput").addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
 
       uploadedImages.length = 0;
-      let loadedCount = 0;
+      let loaded = 0;
 
       files.forEach((file) => {
-        const finishImage = (img) => {
-          const packed = compressForSafari(img);
-          if (!packed) return;
-          uploadedImages.push(packed);
-          loadedCount += 1;
-          photoCountHint.textContent = `Đã tải ${loadedCount}/${files.length} ảnh`;
-          resetFallingItems();
-        };
-
-        if (typeof FileReader !== "undefined") {
-          const reader = new FileReader();
-          reader.onload = () => {
-            if (typeof reader.result !== "string") return;
-            const img = new Image();
-            img.onload = () => finishImage(img);
-            img.src = reader.result;
-          };
-          reader.readAsDataURL(file);
-        } else if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-          const url = URL.createObjectURL(file);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            finishImage(img);
-            try { URL.revokeObjectURL(url); } catch (_) {}
+            uploadedImages.push(img);
+            loaded++;
+            if (loaded === files.length) {
+              resetFallingItems();
+              updateUiState();
+            }
           };
-          img.src = url;
-        }
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
       });
+      e.target.value = "";
+    });
 
-      resetFallingItems();
-      clearPhotoBtn.style.display = "inline-block";
-      photoCountHint.textContent = `Đang tải ${files.length} ảnh...`;
-      if (t < T_NAME_END) {
-        t = T_NAME_END + 0.05;
-        lastTime = performance.now();
-        updateTimelineUI();
-      }
-    };
+    document.getElementById("frameModeBtn").addEventListener("click", () => {
+      frameModeIdx = (frameModeIdx + 1) % FRAME_MODES.length;
+      updateUiState();
+    });
 
-    clearPhotoBtn.onclick = () => {
-      uploadedImages.length = 0;
-      fallingPhotos.length = 0;
-      document.getElementById("photoInput").value = "";
-      clearPhotoBtn.style.display = "none";
-      photoCountHint.textContent = "Chưa thêm ảnh";
-      updateTrimTip();
-    };
-
-    document.getElementById("editWishBtn").onclick = () => {
-      const cur = customWishPool.join(", ");
-      const next = prompt("Nhập các câu chữ rơi (cách nhau bằng dấu phẩy):", cur);
-      if (next !== null) {
-        const parts = next.split(",").map((s) => s.trim()).filter(Boolean);
-        if (parts.length) {
+    document.getElementById("editWishBtn").addEventListener("click", () => {
+      const current = customWishPool.join(" | ");
+      const ans = prompt("Nhập các câu chữ bay lên (cách nhau bởi dấu |):", current);
+      if (ans !== null) {
+        const parts = ans.split("|").map((s) => s.trim()).filter(Boolean);
+        if (parts.length > 0) {
           customWishPool = parts;
           resetFallingItems();
         }
       }
-    };
+    });
 
-    let recorder = null;
+    document.getElementById("clearPhotoBtn").addEventListener("click", () => {
+      uploadedImages.length = 0;
+      resetFallingItems();
+      updateUiState();
+    });
+
+    let mediaRecorder = null;
     let recordedChunks = [];
-    const recordBtn = document.getElementById("recordBtn");
-    recordBtn.onclick = () => {
-      if (recorder && recorder.state === "recording") {
-        recorder.stop();
+    let isRecording = false;
+
+    document.getElementById("recordBtn").addEventListener("click", () => {
+      const btn = document.getElementById("recordBtn");
+      if (isRecording && mediaRecorder) {
+        mediaRecorder.stop();
         return;
       }
       if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
-        alert("Trình duyệt này chưa hỗ trợ ghi trực tiếp từ canvas.");
+        alert("Trình duyệt này chưa hỗ trợ quay trực tiếp trên canvas.");
         return;
       }
-      const stream = canvas.captureStream(30);
-      const mimeTypes = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
-      const mime = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
-      try {
-        recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      } catch (err) {
-        alert("Không khởi tạo được bộ ghi video trên trình duyệt này.");
-        return;
-      }
+
       recordedChunks = [];
-      recorder.ondataavailable = (ev) => {
+      const stream = canvas.captureStream(30);
+      const mimeTypes = [
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+      ];
+      const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+      try {
+        mediaRecorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+      } catch (err) {
+        alert("Không thể khởi tạo quay video: " + err.message);
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
       };
-      recorder.onstop = () => {
-        const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
-        const blob = new Blob(recordedChunks, { type: recorder.mimeType || `video/${ext}` });
+
+      mediaRecorder.onstop = () => {
+        isRecording = false;
+        btn.textContent = "⬇ Tải video";
+        const blob = new Blob(recordedChunks, { type: mimeType || "video/webm" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        const safeName = (targetName || "cay-thong-noel").toLowerCase().replace(/[^a-z0-9\-_]+/gi, "-");
         a.href = url;
-        a.download = `${safeName}.${ext}`;
-        document.body.appendChild(a);
+        a.download = `cay-thong-${(targetName || "noel").toLowerCase().replace(/\s+/g, "-")}.webm`;
         a.click();
-        a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        recordBtn.textContent = "⬇ Tải video";
       };
 
-      const recordDurationMs = getRecommendedRecordDurationSec() * 1000;
-      t = 0;
-      lastTime = performance.now();
-      resetFallingItems();
-      updateTimelineUI();
-      recordBtn.textContent = "⏹ Lưu video...";
+      mediaRecorder.start();
+      isRecording = true;
+      btn.textContent = "⏹ Dừng & lưu";
 
-      requestAnimationFrame(() => {
-        t = 0;
-        lastTime = performance.now();
-        if (recorder && recorder.state === "inactive") {
-          recorder.start();
-          setTimeout(() => {
-            if (recorder && recorder.state === "recording") recorder.stop();
-          }, recordDurationMs);
+      const autoStopMs = getRecommendedRecordDurationSec() * 1000;
+      setTimeout(() => {
+        if (isRecording && mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
         }
-      });
-    };
+      }, autoStopMs);
+    });
 
-    requestAnimationFrame(loop);
+    requestAnimationFrame(render);
   </script>
 </body>
 </html>
