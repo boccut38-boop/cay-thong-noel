@@ -250,8 +250,8 @@
     const T_TREE_END = 4.8;
     const T_NAME_END = 7.2;
 
-    const PHOTO_W = 106;
-    const PHOTO_H = 136;
+    const PHOTO_W = 104;
+    const PHOTO_H = 132;
     const PHOTO_GROUND_Y = H * 0.725;
     const PHOTO_AVG_SPEED = 42;
     const PHOTO_STAGGER_Y = 205;
@@ -277,7 +277,6 @@
 
     const loadedFrameSprites = new Map();
 
-    // Chỉ xóa nền trắng ngoài viền, giữ nguyên toàn bộ phần viền/khung để không làm nhạt ảnh
     function processFrameSprite(img) {
       if (!img || !img.width || !img.height) return null;
       const off = document.createElement("canvas");
@@ -286,7 +285,6 @@
       const octx = off.getContext("2d");
       if (!octx) return null;
       octx.drawImage(img, 0, 0);
-
       try {
         const imgData = octx.getImageData(0, 0, off.width, off.height);
         const data = imgData.data;
@@ -399,8 +397,8 @@
     function getCardSizeForImage(dims) {
       if (!dims) return { cw: PHOTO_W, ch: PHOTO_H };
       const aspect = dims.w / dims.h;
-      const maxW = 112;
-      const maxH = 136;
+      const maxW = 110;
+      const maxH = 132;
       const minW = 76;
       const minH = 82;
       let cw, ch;
@@ -648,7 +646,28 @@
 
     resetFallingItems();
 
-    // Vẽ ảnh gốc giữ nguyên màu sắc và bo viền khung trắng có bóng nổi rõ quanh ảnh
+    // Khung viền trắng răng cưa kiểu tem/bưu thiếp bo quanh ảnh, giữ nguyên màu gốc ảnh
+    function drawScallopedWhiteBorder(ctx, x, y, w, h, step = 8, toothR = 3.2) {
+      ctx.beginPath();
+      for (let px = x; px < x + w; px += step) {
+        const cx = Math.min(x + w, px + step * 0.5);
+        ctx.arc(cx, y, toothR, Math.PI, 0, false);
+      }
+      for (let py = y; py < y + h; py += step) {
+        const cy = Math.min(y + h, py + step * 0.5);
+        ctx.arc(x + w, cy, toothR, -Math.PI * 0.5, Math.PI * 0.5, false);
+      }
+      for (let px = x + w; px > x; px -= step) {
+        const cx = Math.max(x, px - step * 0.5);
+        ctx.arc(cx, y + h, toothR, 0, Math.PI, false);
+      }
+      for (let py = y + h; py > y; py -= step) {
+        const cy = Math.max(y, py - step * 0.5);
+        ctx.arc(x, cy, toothR, Math.PI * 0.5, Math.PI * 1.5, false);
+      }
+      ctx.closePath();
+    }
+
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const iw = dims.w;
       const ih = dims.h;
@@ -661,37 +680,37 @@
       const borderPad = showFrameBorder ? 7 : 0;
       const outerW = cw + borderPad * 2;
       const outerH = ch + borderPad * 2;
-
-      ctx.save();
-      ctx.shadowColor = "rgba(5, 14, 28, 0.55)";
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 4;
+      const ox = -outerW / 2;
+      const oy = -outerH / 2;
 
       if (showFrameBorder) {
+        ctx.save();
+        ctx.shadowColor = "rgba(4, 12, 26, 0.58)";
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 4;
+        drawScallopedWhiteBorder(ctx, ox, oy, outerW, outerH, 8.5, 3.0);
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.roundRect(-outerW / 2, -outerH / 2, outerW, outerH, 8);
         ctx.fill();
+        ctx.restore();
       }
-      ctx.restore();
 
-      // Vẽ ảnh gốc full màu bên trong
+      // Ảnh nằm dưới, giữ nguyên màu gốc
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 4);
+      ctx.rect(-cw / 2, -ch / 2, cw, ch);
       ctx.clip();
       ctx.drawImage(p.img, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
 
-      // Nếu bật viền và có sprite khung sticker thì vẽ phần viền họa tiết bao quanh mép
+      // Vẽ thêm nét họa tiết của khung ngoài nếu có
       if (showFrameBorder && spriteCanvas && spriteCanvas.width > 0 && spriteCanvas.height > 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(-outerW / 2 - 4, -outerH / 2 - 4, outerW + 8, outerH + 8);
+        ctx.rect(ox - 4, oy - 4, outerW + 8, outerH + 8);
         ctx.rect(-cw / 2 + 2, -ch / 2 + 2, cw - 4, ch - 4);
         ctx.clip("evenodd");
-        ctx.drawImage(spriteCanvas, -outerW / 2 - 3, -outerH / 2 - 3, outerW + 6, outerH + 6);
+        ctx.drawImage(spriteCanvas, ox - 3, oy - 3, outerW + 6, outerH + 6);
         ctx.restore();
       }
     }
@@ -1129,7 +1148,6 @@
       return size;
     }
 
-    // Hiện dần từ trên xuống từng dòng như trong video mẫu
     function computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur) {
       const targetY = topY + idx * lineGap;
       const lineStart = idx * stepDur;
