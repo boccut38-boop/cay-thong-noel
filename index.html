@@ -764,21 +764,28 @@
       ctx.save();
       ctx.translate(gx, gy + bob);
 
-      // Bóng đổ rõ trên tuyết
-      ctx.fillStyle = "rgba(14, 24, 42, 0.54)";
+      // Bóng tiếp xúc 3D trên mặt tuyết
+      const shGrad = ctx.createRadialGradient(0, 3, 1, 0, 3, gw * 0.72);
+      shGrad.addColorStop(0, "rgba(12, 22, 38, 0.58)");
+      shGrad.addColorStop(1, "rgba(12, 22, 38, 0)");
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
-      ctx.ellipse(0, 3, gw * 0.65, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 3, gw * 0.72, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Thân hộp tô đậm & viền sáng
+      // Thân hộp tô đậm & có độ chuyển sáng tối 3D
       const bodyTop = -gh + 7;
       const bodyH = gh - 7;
       ctx.fillStyle = boxColor;
       ctx.beginPath();
       ctx.roundRect(-gw / 2, bodyTop, gw, bodyH, 3.5);
       ctx.fill();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      ctx.fillRect(0, bodyTop, gw / 2, bodyH);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
       ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(-gw / 2, bodyTop, gw, bodyH, 3.5);
       ctx.stroke();
 
       // Nắp hộp
@@ -787,9 +794,9 @@
       ctx.beginPath();
       ctx.roundRect(-gw / 2 - 2.5, bodyTop - lidH + 2, gw + 5, lidH, 3);
       ctx.fill();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
       ctx.fillRect(-gw / 2 - 2.5, bodyTop - lidH + 2, gw + 5, 2.8);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
       ctx.fillRect(-gw / 2 - 2.5, bodyTop + 1, gw + 5, 2.2);
 
       // Ruy-băng dọc & ngang
@@ -810,15 +817,17 @@
       ctx.restore();
     }
 
+    // Đồi tuyết dày, mượt và có chiều sâu ánh sáng/bóng 3D
     function drawHillsAndSnowman(timeSec) {
-      // 1. Đồi tuyết xa liền mạch toàn chiều ngang
-      const hillFar = ctx.createLinearGradient(0, H * 0.71, 0, H * 0.88);
-      hillFar.addColorStop(0, "#5c7ca6");
-      hillFar.addColorStop(1, "#3b5478");
+      // 1. Khối đồi nền xa dày & sâu
+      const hillFar = ctx.createLinearGradient(0, H * 0.70, 0, H);
+      hillFar.addColorStop(0, "#688bb8");
+      hillFar.addColorStop(0.55, "#47658d");
+      hillFar.addColorStop(1, "#2c4261");
       ctx.beginPath();
       ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.742 - 16 * Math.sin(x * 0.009 + 0.5) - 7 * Math.cos(x * 0.018);
+      for (let x = 0; x <= W; x += 10) {
+        const y = H * 0.736 - 18 * Math.sin(x * 0.0085 + 0.4) - 6 * Math.cos(x * 0.017);
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
@@ -826,16 +835,17 @@
       ctx.fillStyle = hillFar;
       ctx.fill();
 
-      // 2. Đồi tuyết giữa liền mạch toàn chiều ngang
-      const hillMid = ctx.createLinearGradient(0, H * 0.75, 0, H * 0.92);
-      hillMid.addColorStop(0, "#b4d0f0");
-      hillMid.addColorStop(0.55, "#89aad4");
-      hillMid.addColorStop(1, "#6485b0");
+      // 2. Lớp đồi tuyết giữa dày dặn có ánh sáng chiếu từ trên xuống
+      const hillMid = ctx.createLinearGradient(0, H * 0.74, 0, H);
+      hillMid.addColorStop(0, "#cfe6ff");
+      hillMid.addColorStop(0.32, "#9bc0ea");
+      hillMid.addColorStop(0.75, "#6b8eb8");
+      hillMid.addColorStop(1, "#3f5b80");
       ctx.beginPath();
       ctx.moveTo(0, H);
       const midRidge = [];
-      for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.772 + 19 * Math.sin(x * 0.0075 - 0.5) + 6 * Math.sin(x * 0.02 + 1.1);
+      for (let x = 0; x <= W; x += 10) {
+        const y = H * 0.768 + 16 * Math.sin(x * 0.0072 - 0.35) + 4 * Math.sin(x * 0.016 + 0.8);
         ctx.lineTo(x, y);
         midRidge.push([x, y]);
       }
@@ -844,29 +854,41 @@
       ctx.fillStyle = hillMid;
       ctx.fill();
 
+      // Ánh sáng 3D dọc sống đồi giữa
+      ctx.save();
+      ctx.shadowColor = "rgba(225, 244, 255, 0.7)";
+      ctx.shadowBlur = 8;
       ctx.beginPath();
       midRidge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.strokeStyle = "rgba(240, 249, 255, 0.92)";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(245, 251, 255, 0.95)";
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.restore();
+
+      // Vệt bóng 3D mềm dưới gờ đồi giữa tạo độ dày
+      ctx.beginPath();
+      midRidge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + 3.5) : ctx.lineTo(x, y + 3.5)));
+      ctx.strokeStyle = "rgba(46, 72, 108, 0.32)";
+      ctx.lineWidth = 4;
       ctx.stroke();
 
-      // Cụm hộp quà to rõ quanh gốc cây thông
+      // Cụm hộp quà quanh chân tuyết
       const giftSpecs = [
-        { x: W * 0.14, w: 26, h: 22, c: "#e63946", r: "#ffe699", p: 0.2 },
-        { x: W * 0.22, w: 22, h: 19, c: "#2a9d8f", r: "#ffd166", p: 1.1 },
-        { x: W * 0.30, w: 28, h: 24, c: "#3a86ff", r: "#fff3b0", p: 2.0 },
+        { x: W * 0.15, w: 26, h: 22, c: "#e63946", r: "#ffe699", p: 0.2 },
+        { x: W * 0.23, w: 22, h: 19, c: "#2a9d8f", r: "#ffd166", p: 1.1 },
+        { x: W * 0.31, w: 28, h: 24, c: "#3a86ff", r: "#fff3b0", p: 2.0 },
         { x: W * 0.62, w: 27, h: 22, c: "#f77f00", r: "#fff3b0", p: 0.7 },
         { x: W * 0.70, w: 24, h: 26, c: "#d62828", r: "#90e0ef", p: 1.6 },
         { x: W * 0.78, w: 21, h: 18, c: "#43aa8b", r: "#ffe699", p: 2.5 },
       ];
       for (const g of giftSpecs) {
-        const gy = H * 0.772 + 19 * Math.sin(g.x * 0.0075 - 0.5) + 6 * Math.sin(g.x * 0.02 + 1.1) + 4;
+        const gy = H * 0.768 + 16 * Math.sin(g.x * 0.0072 - 0.35) + 4 * Math.sin(g.x * 0.016 + 0.8) + 4;
         drawGiftBox(g.x, gy, g.w, g.h, g.c, g.r, timeSec, g.p);
       }
 
       // Người tuyết
       const sx = W * 0.885;
-      const sy = H * 0.772 + 19 * Math.sin(sx * 0.0075 - 0.5) - 3;
+      const sy = H * 0.768 + 16 * Math.sin(sx * 0.0072 - 0.35) + 4 * Math.sin(sx * 0.016 + 0.8) - 3;
       const breath = Math.sin(timeSec * 2.2);
       const bob = 1.2 * breath;
       const tilt = 0.025 * Math.cos(timeSec * 1.7);
@@ -984,15 +1006,16 @@
 
       ctx.restore();
 
-      // 3. Đồi tuyết trước liền mạch toàn chiều ngang
-      const hillFront = ctx.createLinearGradient(0, H * 0.825, 0, H);
-      hillFront.addColorStop(0, "#9ec0e6");
-      hillFront.addColorStop(1, "#5c7ca4");
+      // 3. Lớp tuyết mặt trước dày & nổi khối 3D
+      const hillFront = ctx.createLinearGradient(0, H * 0.815, 0, H);
+      hillFront.addColorStop(0, "#b8d7f8");
+      hillFront.addColorStop(0.45, "#83a8d4");
+      hillFront.addColorStop(1, "#486790");
       ctx.beginPath();
       ctx.moveTo(0, H);
       const frontRidge = [];
-      for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.84 - 14 * Math.sin(x * 0.008 + 1.4);
+      for (let x = 0; x <= W; x += 10) {
+        const y = H * 0.835 - 13 * Math.sin(x * 0.0078 + 1.2) + 3 * Math.cos(x * 0.015);
         ctx.lineTo(x, y);
         frontRidge.push([x, y]);
       }
@@ -1003,18 +1026,19 @@
 
       ctx.beginPath();
       frontRidge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.strokeStyle = "rgba(235, 247, 255, 0.65)";
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "rgba(240, 250, 255, 0.85)";
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // 4. Đồi tuyết tiền cảnh sát đáy liền mạch toàn chiều ngang
-      const hillNear = ctx.createLinearGradient(0, H * 0.885, 0, H);
-      hillNear.addColorStop(0, "#bdd9f7");
-      hillNear.addColorStop(1, "#6f8eb6");
+      // 4. Lớp tuyết tiền cảnh sát đáy cho dày nền
+      const hillNear = ctx.createLinearGradient(0, H * 0.88, 0, H);
+      hillNear.addColorStop(0, "#cbe4ff");
+      hillNear.addColorStop(0.6, "#8db0db");
+      hillNear.addColorStop(1, "#55749e");
       ctx.beginPath();
       ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.896 + 11 * Math.cos(x * 0.009 - 0.7);
+      for (let x = 0; x <= W; x += 10) {
+        const y = H * 0.892 + 9 * Math.cos(x * 0.0085 - 0.6);
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
@@ -1103,6 +1127,7 @@
       return size;
     }
 
+    // Tên người chạy từ dưới gốc cây lên từng dòng
     function computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur) {
       const targetY = topY + idx * lineGap;
       const lineStart = idx * stepDur;
@@ -1142,7 +1167,6 @@
       ctx.restore();
     }
 
-    // Chữ trên cây bay từ gốc cây (dưới) lên từng dòng rõ rệt
     function drawPyramidText(timeSec) {
       if (timeSec < T_TREE_END) return;
       const elapsed = timeSec - T_TREE_END;
@@ -1335,7 +1359,7 @@
       updateActiveTextBoxes(t);
       drawPyramidText(t);
 
-      // Chữ rơi vẫn rơi từ trên xuống như cũ
+      // Chữ Giáng sinh / Merry Christmas rơi từ trên xuống như cũ
       if (t >= T_NAME_END) {
         const wishGroundY = H * 0.725;
         const wishVanishY = H * 0.76;
