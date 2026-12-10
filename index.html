@@ -10,7 +10,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #060b14;
+      background: #050912;
       color: #eaf4ff;
       font-family: "Montserrat", system-ui, -apple-system, sans-serif;
       min-height: 100vh;
@@ -21,7 +21,6 @@
       justify-content: center;
       padding: 12px;
       gap: 10px;
-      overflow-x: hidden;
     }
     .app-wrap {
       width: min(100vw - 24px, 430px);
@@ -36,8 +35,8 @@
       border-radius: 18px;
       overflow: hidden;
       background: #08101e;
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
-      border: 1px solid rgba(170, 215, 255, 0.16);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.8);
+      border: 1px solid rgba(175, 220, 255, 0.2);
     }
     canvas {
       display: block;
@@ -69,8 +68,8 @@
     }
     .pill-mini {
       pointer-events: auto;
-      background: rgba(18, 28, 46, 0.78);
-      border: 1px solid rgba(200, 228, 255, 0.28);
+      background: rgba(16, 27, 46, 0.82);
+      border: 1px solid rgba(205, 232, 255, 0.3);
       color: #eaf4ff;
       border-radius: 999px;
       padding: 5px 11px;
@@ -82,21 +81,21 @@
     }
     .phase-label {
       font-size: 11.5px;
-      color: #cfe6ff;
+      color: #d6ebff;
       white-space: nowrap;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      text-shadow: 0 1px 4px rgba(0,0,0,0.85);
     }
     .track {
       flex: 1;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.2);
       overflow: hidden;
     }
     .track-fill {
       height: 100%;
       width: 0%;
-      background: #dff0ff;
+      background: linear-gradient(90deg, #9ed8ff, #eef8ff);
       border-radius: 999px;
       transition: width 0.08s linear;
     }
@@ -112,12 +111,12 @@
     }
     .action-pills button,
     .action-pills label {
-      background: rgba(16, 26, 44, 0.82);
-      border: 1px solid rgba(205, 232, 255, 0.34);
-      color: #f2f8ff;
+      background: rgba(15, 25, 44, 0.85);
+      border: 1px solid rgba(205, 232, 255, 0.36);
+      color: #f4faff;
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
+      padding: 6px 11px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       backdrop-filter: blur(6px);
@@ -125,23 +124,31 @@
     }
     .action-pills button:hover,
     .action-pills label:hover {
-      background: rgba(42, 74, 122, 0.9);
+      background: rgba(45, 80, 132, 0.92);
     }
-    #photoInput {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      opacity: 0.001;
-      pointer-events: none;
+    .action-pills input[type="file"] {
+      display: none;
+    }
+    .trim-tip {
+      background: rgba(9, 18, 33, 0.82);
+      border: 1px solid rgba(175, 220, 255, 0.24);
+      color: #dceeff;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 11px;
+      line-height: 1.35;
+      text-align: center;
+      backdrop-filter: blur(6px);
     }
     .bottom-creator {
-      background: #0d1626;
-      border: 1px solid rgba(170, 215, 255, 0.16);
+      background: #0c1525;
+      border: 1px solid rgba(175, 220, 255, 0.18);
       border-radius: 16px;
       padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 9px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
     .creator-header {
       display: flex;
@@ -149,7 +156,7 @@
       align-items: center;
       font-size: 14px;
       font-weight: 700;
-      color: #e6f2ff;
+      color: #eaf4ff;
     }
     .creator-header span {
       color: #7cc4ff;
@@ -160,8 +167,8 @@
     }
     .input-row input {
       flex: 1;
-      background: #142138;
-      border: 1px solid rgba(170, 215, 255, 0.25);
+      background: #132037;
+      border: 1px solid rgba(175, 220, 255, 0.26);
       border-radius: 12px;
       padding: 10px 12px;
       color: #fff;
@@ -187,33 +194,9 @@
     .input-row button:hover {
       background: #ffffff;
     }
-    .toast-msg {
-      position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(16, 28, 48, 0.94);
-      border: 1px solid rgba(140, 202, 255, 0.45);
-      color: #f0f8ff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      z-index: 50;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-      max-width: 90vw;
-      text-align: center;
-    }
-    .toast-msg.show {
-      opacity: 1;
-    }
   </style>
 </head>
 <body>
-  <div class="toast-msg" id="toastMsg"></div>
-
   <div class="app-wrap">
     <div class="stage">
       <canvas id="c" width="540" height="870"></canvas>
@@ -230,10 +213,17 @@
           <button id="toggleFxBtn2">Tắt hiệu ứng</button>
           <button id="replayBtn">↻ Xem lại</button>
           <button id="recordBtn">⬇ Tải video</button>
-          <label for="photoInput" id="addPhotoLabel">Thêm ảnh rơi</label>
-          <input type="file" id="photoInput" accept="image/*" multiple />
+          <label>
+            Thêm ảnh rơi
+            <input type="file" id="photoInput" accept="image/*" multiple />
+          </label>
+          <button id="frameModeBtn">Khung: Tự động</button>
           <button id="editWishBtn">Sửa chữ rơi</button>
           <button id="clearPhotoBtn" style="display:none;">Bỏ ảnh</button>
+        </div>
+
+        <div class="trim-tip" id="trimTip">
+          Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s rơi chữ & ảnh
         </div>
       </div>
     </div>
@@ -244,7 +234,7 @@
         <div style="font-size:12px; color:#9ec6ec; font-weight:600;" id="photoCountHint">Chưa thêm ảnh</div>
       </div>
       <div class="input-row">
-        <input type="text" id="nameInput" value="" maxlength="22" placeholder="Nhập tên trên cây..." />
+        <input type="text" id="nameInput" value="Anh Thư" maxlength="24" placeholder="Nhập tên trên cây..." />
         <button id="createBtn">Tạo cây thông</button>
       </div>
     </div>
@@ -259,7 +249,110 @@
     const T_TREE_END = 4.8;
     const T_NAME_END = 7.2;
 
-    let targetName = "";
+    const PHOTO_W = 104;
+    const PHOTO_H = 138;
+    const PHOTO_GROUND_Y = H * 0.725;
+    const PHOTO_AVG_SPEED = 42;
+    const PHOTO_STAGGER_Y = 205;
+
+    // 3 khung đầu + 13 khung sau lấy đúng tên file ông gửi
+    const FRAME_SOURCES = [
+      { id: "f01", label: "1. Khung 1", file: "frame1.jpg" },
+      { id: "f02", label: "2. Khung 2", file: "frame2.jpg" },
+      { id: "f03", label: "3. Khung 3", file: "frame3.jpg" },
+      { id: "f04", label: "4. Khung 4", file: "frame4.jpg" },
+      { id: "f05", label: "5. Khung 5", file: "frame5.jpg" },
+      { id: "f06", label: "6. Khung 6", file: "frame6.jpg" },
+      { id: "f07", label: "7. Khung 7", file: "frame7.jpg" },
+      { id: "f08", label: "8. Khung 8", file: "frame8.jpg" },
+      { id: "f09", label: "9. Khung 9", file: "frame9.jpg" },
+      { id: "f10", label: "10. Khung 10", file: "frame10.jpg" },
+      { id: "f11", label: "11. Khung 11", file: "frame11.jpg" },
+      { id: "f12", label: "12. Khung 12", file: "frame12.jpg" },
+      { id: "f13", label: "13. Khung 13", file: "frame13.jpg" },
+    ];
+    const FRAME_MODES = [{ id: "auto", label: "Khung: Tự động" }, ...FRAME_SOURCES];
+    let frameModeIdx = 0;
+
+    // Tách nền trắng bao quanh khung sticker để viền khung nổi lên trên ảnh
+    const loadedFrameSprites = new Map();
+
+    function keyOutOuterWhite(img) {
+      if (!img || !img.width || !img.height) return img;
+      const off = document.createElement("canvas");
+      off.width = img.width;
+      off.height = img.height;
+      const octx = off.getContext("2d");
+      if (!octx) return img;
+      octx.drawImage(img, 0, 0);
+      try {
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const data = imgData.data;
+        const w = off.width, h = off.height;
+        const visited = new Uint8Array(w * h);
+        const queue = [];
+
+        const isNearWhite = (idx) => {
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+          return a > 10 && r >= 236 && g >= 236 && b >= 236;
+        };
+
+        for (let x = 0; x < w; x++) {
+          queue.push(x);
+          queue.push((h - 1) * w + x);
+        }
+        for (let y = 0; y < h; y++) {
+          queue.push(y * w);
+          queue.push(y * w + (w - 1));
+        }
+
+        let head = 0;
+        while (head < queue.length) {
+          const p = queue[head++];
+          if (p < 0 || p >= w * h || visited[p]) continue;
+          visited[p] = 1;
+          const px = p * 4;
+          if (!isNearWhite(px)) continue;
+          data[px + 3] = 0;
+
+          const col = p % w;
+          const row = (p - col) / w;
+          if (col > 0) queue.push(p - 1);
+          if (col < w - 1) queue.push(p + 1);
+          if (row > 0) queue.push(p - w);
+          if (row < h - 1) queue.push(p + w);
+        }
+    const padX = Math.floor(w * 0.16);
+    const padY = Math.floor(h * 0.16);
+    for (let row = padY; row < h - padY; row++) {
+      for (let col = padX; col < w - padX; col++) {
+        const px = (row * w + col) * 4;
+        const r = data[px], g = data[px + 1], b = data[px + 2];
+        const isLightGrayCheck =
+          Math.max(r, g, b) - Math.min(r, g, b) <= 14 && r >= 185;
+        if (isNearWhite(px) || isLightGrayCheck) {
+          data[px + 3] = 0;
+        }
+      }
+    }
+
+        octx.putImageData(imgData, 0, 0);
+      } catch (_) {}
+      return off;
+    }
+
+    function loadAllFrameSprites() {
+      for (const f of FRAME_SOURCES) {
+        const im = new Image();
+        im.onload = () => {
+          loadedFrameSprites.set(f.id, keyOutOuterWhite(im));
+        };
+        im.src = f.file;
+      }
+    }
+    loadAllFrameSprites();
+
+    let targetName = "Anh Thư";
     let customWishPool = ["Merry Christmas", "Giáng sinh an lành"];
     let t = 0;
     let lastTime = performance.now();
@@ -269,34 +362,27 @@
     const fallingWishes = [];
     const fallingPhotos = [];
 
-    const toastEl = document.getElementById("toastMsg");
-    let toastTimer = null;
-
-    function showToast(msg) {
-      if (!toastEl) return;
-      toastEl.textContent = msg;
-      toastEl.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toastEl.classList.remove("show");
-      }, 2600);
-    }
-
     function makePyramidLines(name) {
-      const clean = (name || "").trim().replace(/\s+/g, " ");
-      if (!clean) return [];
-      const nonSpace = [];
-      for (let i = 0; i < clean.length; i++) {
-        if (clean[i] !== " ") nonSpace.push(i);
-      }
-      const total = nonSpace.length;
-      if (total <= 1) return [clean];
-      const steps = Math.min(6, total);
+      const clean = name.trim().replace(/\s+/g, " ") || "Anh Thư";
+      const chars = Array.from(clean);
       const lines = [];
-      for (let s = 1; s <= steps; s++) {
-        const count = Math.max(1, Math.round((total * s) / steps));
-        const idx = nonSpace[Math.min(total - 1, count - 1)];
-        lines.push(clean.slice(0, idx + 1));
+      let current = "";
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        current += ch;
+        if (ch === " ") continue;
+        lines.push(current);
+      }
+      if (lines.length === 0) return [clean];
+      if (lines.length > 15) {
+        const step = Math.ceil(lines.length / 15);
+        const compact = [];
+        for (let i = 0; i < lines.length; i += step) {
+          compact.push(lines[i]);
+        }
+        const last = lines[lines.length - 1];
+        if (compact[compact.length - 1] !== last) compact.push(last);
+        return compact;
       }
       return lines;
     }
@@ -307,9 +393,69 @@
     const TREE_BOT_Y = H * 0.745;
     const TREE_MAX_R = 166;
 
+    function getTreeHalfWidthAtY(y) {
+      if (y < TREE_TOP_Y - 26 || y > TREE_BOT_Y + 12) return 0;
+      const u = Math.max(0, Math.min(1, (y - TREE_TOP_Y) / (TREE_BOT_Y - TREE_TOP_Y)));
+      return Math.pow(u, 0.92) * TREE_MAX_R;
+    }
+
+    function pickSafePhotoX(y) {
+      const halfTree = getTreeHalfWidthAtY(y);
+      const margin = PHOTO_W * 0.5 + 18;
+      const centerX = W * 0.5;
+      const leftMin = margin;
+      const leftMax = centerX - halfTree - margin;
+      const rightMin = centerX + halfTree + margin;
+      const rightMax = W - margin;
+
+      const ranges = [];
+      if (leftMax - leftMin >= 14) ranges.push([leftMin, leftMax]);
+      if (rightMax - rightMin >= 14) ranges.push([rightMin, rightMax]);
+
+      if (ranges.length === 0) {
+        return Math.random() < 0.5 ? leftMin : rightMax;
+      }
+
+      const chosen = ranges[Math.floor(Math.random() * ranges.length)];
+      return chosen[0] + Math.random() * (chosen[1] - chosen[0]);
+    }
+
+    function isOverlappingExistingPhoto(candidateX, candidateY, ignoreItem = null) {
+      const minDx = PHOTO_W + 20;
+      const minDy = PHOTO_H + 26;
+      for (const other of fallingPhotos) {
+        if (other === ignoreItem) continue;
+        if (Math.abs(other.x - candidateX) < minDx && Math.abs(other.y - candidateY) < minDy) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function findNonOverlappingPhotoPos(desiredY, ignoreItem = null) {
+      let y = desiredY;
+      for (let yAttempt = 0; yAttempt < 10; yAttempt++) {
+        for (let xAttempt = 0; xAttempt < 14; xAttempt++) {
+          const x = pickSafePhotoX(y);
+          if (!isOverlappingExistingPhoto(x, y, ignoreItem)) {
+            return { x, y };
+          }
+        }
+        y -= PHOTO_H + 30;
+      }
+      return { x: pickSafePhotoX(y), y };
+    }
+
+    const LIGHT_PALETTE = [
+      "215, 242, 255",
+      "168, 224, 255",
+      "255, 232, 185",
+      "190, 245, 235",
+    ];
+
     const coneParticles = [];
-    for (let i = 0; i < 2700; i++) {
-      const u = Math.pow(Math.random(), 0.72);
+    for (let i = 0; i < 2900; i++) {
+      const u = Math.pow(Math.random(), 0.7);
       const y = TREE_TOP_Y + u * (TREE_BOT_Y - TREE_TOP_Y);
       const outerR = Math.pow(u, 0.92) * TREE_MAX_R;
 
@@ -319,27 +465,34 @@
 
       const x = W * 0.5 + Math.cos(angle) * r3d + (Math.random() - 0.5) * 3.5;
       const depth = Math.sin(angle);
-      const yProj = y + depth * (outerR * 0.06) + (Math.random() - 0.5) * 3;
+      const yProj = y + depth * (outerR * 0.065) + (Math.random() - 0.5) * 3;
+
+      const isOrnament = Math.random() < 0.09;
+      const colorRgb = isOrnament
+        ? LIGHT_PALETTE[1 + (i % (LIGHT_PALETTE.length - 1))]
+        : LIGHT_PALETTE[0];
 
       coneParticles.push({
         x,
         y: yProj,
         depth,
-        r: Math.random() < 0.32 ? 1.15 : Math.random() < 0.8 ? 1.85 : 2.55,
+        r: isOrnament ? 2.6 + Math.random() * 0.9 : (Math.random() < 0.32 ? 1.15 : Math.random() < 0.8 ? 1.85 : 2.5),
         phase: Math.random() * Math.PI * 2,
+        colorRgb,
+        isOrnament,
         t0: T_SNOW_END + 0.35 + (1 - u) * 2.0 + Math.random() * 0.4,
       });
     }
 
     const spiralParticles = [];
-    const nSpiral = 640;
+    const nSpiral = 680;
     for (let i = 0; i < nSpiral; i++) {
       const p = i / (nSpiral - 1);
       const u = 1 - p;
-      const turns = 4.6;
+      const turns = 4.7;
       const ang = p * turns * Math.PI * 2 - Math.PI * 0.3;
       const y = TREE_TOP_Y + u * (TREE_BOT_Y - TREE_TOP_Y);
-      const rad = Math.pow(u, 0.92) * (TREE_MAX_R + 4);
+      const rad = Math.pow(u, 0.92) * (TREE_MAX_R + 5);
       const depth = Math.sin(ang);
       spiralParticles.push({
         x: W * 0.5 + Math.cos(ang) * rad,
@@ -349,28 +502,37 @@
       });
     }
 
-    const snowDots = Array.from({ length: 145 }, () => ({
-      x: Math.random() * W,
-      y: Math.random() * H * 0.80,
-      vy: 24 + Math.random() * 38,
-      vx: (Math.random() - 0.5) * 14,
-      r: 1 + Math.random() * 1.9,
-      alpha: 0.4 + Math.random() * 0.5,
-      phase: Math.random() * Math.PI * 2,
-    }));
+    const snowDots = Array.from({ length: 300 }, (_, i) => {
+      const farLayer = i < 120;
+      return {
+        x: Math.random() * W,
+        y: Math.random() * H * 0.80,
+        vy: farLayer ? 13 + Math.random() * 15 : 25 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * (farLayer ? 11 : 22),
+        r: farLayer ? 0.75 + Math.random() * 1.1 : 1.3 + Math.random() * 2.4,
+        alpha: farLayer ? 0.24 + Math.random() * 0.28 : 0.46 + Math.random() * 0.52,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
 
-    const snowFlakes = Array.from({ length: 24 }, () => ({
-      x: 20 + Math.random() * (W - 40),
-      y: Math.random() * H * 0.76 - 30,
-      vy: 20 + Math.random() * 20,
-      sway: 7 + Math.random() * 10,
-      freq: 0.8 + Math.random() * 0.8,
-      phase: Math.random() * Math.PI * 2,
-      rot: Math.random() * Math.PI,
-      vrot: (Math.random() - 0.5) * 1.2,
-      size: 6 + Math.random() * 5.5,
-      alpha: 0.45 + Math.random() * 0.42,
-    }));
+    const snowFlakes = Array.from({ length: 48 }, (_, i) => {
+      const sizeTier = i % 3;
+      const baseSize = sizeTier === 0 ? 5.0 + Math.random() * 2.4
+        : sizeTier === 1 ? 8.0 + Math.random() * 3.4
+        : 11.5 + Math.random() * 4.5;
+      return {
+        x: 14 + Math.random() * (W - 28),
+        y: Math.random() * H * 0.78 - 30,
+        vy: 16 + Math.random() * 20,
+        sway: 9 + Math.random() * 13,
+        freq: 0.7 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 1.35,
+        size: baseSize,
+        alpha: 0.44 + Math.random() * 0.46,
+      };
+    });
 
     function spawnFallingWish(initialY = null) {
       const text = customWishPool[Math.floor(Math.random() * customWishPool.length)];
@@ -393,31 +555,58 @@
       };
     }
 
-    let nextPhotoCursor = 0;
-
-    function pickNextImage() {
-      if (!uploadedImages.length) return null;
-      const img = uploadedImages[nextPhotoCursor % uploadedImages.length];
-      nextPhotoCursor = (nextPhotoCursor + 1) % uploadedImages.length;
-      return img;
+    function resolveFrameId(orderIdx) {
+      const mode = FRAME_MODES[frameModeIdx].id;
+      if (mode === "auto") {
+        return FRAME_SOURCES[orderIdx % FRAME_SOURCES.length].id;
+      }
+      return mode;
     }
 
-    function spawnFallingPhoto(img, slotIdx, totalSlots, customY = null) {
-      const lanes = [W * 0.165, W * 0.835, W * 0.195, W * 0.805];
-      const baseX = lanes[slotIdx % lanes.length];
-      const stepY = Math.max(125, Math.round((H * 0.72) / Math.max(1, totalSlots)));
+    function spawnFallingPhoto(img, orderIdx = 0, customY = null, ignoreItem = null) {
+      const startY = customY !== null
+        ? customY
+        : (-95 - orderIdx * PHOTO_STAGGER_Y - Math.random() * 30);
+      const pos = findNonOverlappingPhotoPos(startY, ignoreItem);
       return {
         img,
-        slotIdx,
-        totalSlots,
-        x: baseX + (Math.random() - 0.5) * 12,
-        y: customY !== null ? customY : (-65 - slotIdx * stepY),
-        vy: 34 + Math.random() * 10,
-        sway: 5 + Math.random() * 5,
+        orderIdx,
+        x: pos.x,
+        y: pos.y,
+        vy: PHOTO_AVG_SPEED + (Math.random() - 0.5) * 4,
+        sway: 3.5 + Math.random() * 3.5,
         freq: 0.85 + Math.random() * 0.45,
         phase: Math.random() * Math.PI * 2,
-        rot: (Math.random() - 0.5) * 0.08,
+        rot: (Math.random() - 0.5) * 0.06,
       };
+    }
+
+    function getTargetPhotoCount() {
+      if (uploadedImages.length === 0) return 0;
+      return Math.min(4, uploadedImages.length);
+    }
+
+    function getRecommendedRecordDurationSec() {
+      const shownCount = getTargetPhotoCount();
+      if (shownCount === 0) return 17;
+      const lastStartY = 95 + (shownCount - 1) * PHOTO_STAGGER_Y;
+      const travelDist = PHOTO_GROUND_Y + PHOTO_H * 0.65 + lastStartY;
+      const fallSec = travelDist / PHOTO_AVG_SPEED;
+      return Math.ceil(T_NAME_END + fallSec + 1.2);
+    }
+
+    function updateTrimTip() {
+      const tipEl = document.getElementById("trimTip");
+      if (!tipEl) return;
+      const estSec = getRecommendedRecordDurationSec();
+      const shownCount = getTargetPhotoCount();
+      if (shownCount > 0) {
+        tipEl.textContent =
+          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s rơi ${shownCount} ảnh (quay đủ ~${estSec}s)`;
+      } else {
+        tipEl.textContent =
+          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s rơi chữ (quay đủ ~${estSec}s)`;
+      }
     }
 
     function resetFallingItems() {
@@ -426,36 +615,47 @@
         fallingWishes.push(spawnFallingWish(-30 - i * 135));
       }
       fallingPhotos.length = 0;
-      if (uploadedImages.length > 0) {
-        nextPhotoCursor = 0;
-        const totalSlots = uploadedImages.length;
-        for (let i = 0; i < totalSlots; i++) {
-          const img = pickNextImage();
-          fallingPhotos.push(spawnFallingPhoto(img, i, totalSlots));
+      const shownCount = getTargetPhotoCount();
+      if (shownCount > 0) {
+        for (let i = 0; i < shownCount; i++) {
+          const img = uploadedImages[i % uploadedImages.length];
+          fallingPhotos.push(spawnFallingPhoto(img, i));
         }
       }
+      updateTrimTip();
     }
 
     resetFallingItems();
 
-    function drawRoundRectPath(c2d, x, y, w, h, r) {
-      if (typeof c2d.roundRect === "function") {
-        c2d.beginPath();
-        c2d.roundRect(x, y, w, h, r);
-        return;
+    function drawFramedPhotoCard(p, dims, cw, ch) {
+      const x = -cw / 2;
+      const y = -ch / 2;
+      const iw = dims.w;
+      const ih = dims.h;
+      const scale = Math.max(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const frameId = resolveFrameId(p.orderIdx);
+      const sprite = loadedFrameSprites.get(frameId);
+
+      // 1. Ảnh vuông góc nằm dưới lớp khung viền
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, ch);
+      ctx.clip();
+      ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
+      ctx.restore();
+
+      // 2. Lớp khung viền nằm trên ảnh (sticker/nơ/mép khung có thể khuất nhẹ góc ảnh)
+      const padX = 14;
+      const padY = 18;
+      if (sprite && sprite.width > 0 && sprite.height > 0) {
+        ctx.drawImage(sprite, x - padX, y - padY, cw + padX * 2, ch + padY * 2);
+      } else {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x - 4, y - 4, cw + 8, ch + 8);
       }
-      const rad = Math.min(r, w / 2, h / 2);
-      c2d.beginPath();
-      c2d.moveTo(x + rad, y);
-      c2d.lineTo(x + w - rad, y);
-      c2d.quadraticCurveTo(x + w, y, x + w, y + rad);
-      c2d.lineTo(x + w, y + h - rad);
-      c2d.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-      c2d.lineTo(x + rad, y + h);
-      c2d.quadraticCurveTo(x, y + h, x, y + h - rad);
-      c2d.lineTo(x, y + rad);
-      c2d.quadraticCurveTo(x, y, x + rad, y);
-      c2d.closePath();
     }
 
     function drawSnowflake6(fl) {
@@ -463,16 +663,16 @@
       ctx.translate(fl.x, fl.y);
       ctx.rotate(fl.rot);
 
-      const halo = ctx.createRadialGradient(0, 0, 0.5, 0, 0, fl.size * 1.35);
-      halo.addColorStop(0, `rgba(210, 238, 255, ${fl.alpha * 0.28})`);
-      halo.addColorStop(1, "rgba(210, 238, 255, 0)");
+      const halo = ctx.createRadialGradient(0, 0, 0.5, 0, 0, fl.size * 1.55);
+      halo.addColorStop(0, `rgba(215, 242, 255, ${fl.alpha * 0.34})`);
+      halo.addColorStop(1, "rgba(215, 242, 255, 0)");
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(0, 0, fl.size * 1.35, 0, Math.PI * 2);
+      ctx.arc(0, 0, fl.size * 1.55, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = `rgba(228, 245, 255, ${Math.min(1, fl.alpha * 1.12)})`;
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = `rgba(235, 249, 255, ${Math.min(1, fl.alpha * 1.15)})`;
+      ctx.lineWidth = fl.size > 11 ? 1.45 : 1.15;
       ctx.lineCap = "round";
 
       ctx.beginPath();
@@ -491,56 +691,41 @@
         ctx.moveTo(0, -fl.size * 0.22);
         ctx.lineTo(0, -fl.size);
 
-        const m1 = -fl.size * 0.62;
+        const m1 = -fl.size * 0.64;
         ctx.moveTo(0, m1);
-        ctx.lineTo(-fl.size * 0.26, m1 - fl.size * 0.22);
+        ctx.lineTo(-fl.size * 0.28, m1 - fl.size * 0.24);
         ctx.moveTo(0, m1);
-        ctx.lineTo(fl.size * 0.26, m1 - fl.size * 0.22);
+        ctx.lineTo(fl.size * 0.28, m1 - fl.size * 0.24);
 
         const m2 = -fl.size * 0.38;
         ctx.moveTo(0, m2);
-        ctx.lineTo(-fl.size * 0.16, m2 - fl.size * 0.14);
+        ctx.lineTo(-fl.size * 0.18, m2 - fl.size * 0.15);
         ctx.moveTo(0, m2);
-        ctx.lineTo(fl.size * 0.16, m2 - fl.size * 0.14);
+        ctx.lineTo(fl.size * 0.18, m2 - fl.size * 0.15);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // Vệt ánh sáng xanh xám mờ dọc thân cây + vùng tối dịu quanh chữ
-    function drawTreeConeLight(timeSec, visP) {
+    function drawTreeAura(timeSec, visP) {
       if (visP <= 0.01) return;
       const cx = W * 0.5;
-      const topY = TREE_TOP_Y - 12;
-      const botY = TREE_BOT_Y + 8;
-
-      ctx.save();
-      const coneGrad = ctx.createLinearGradient(cx, topY, cx, botY);
-      coneGrad.addColorStop(0, `rgba(138, 178, 216, ${0.32 * visP})`);
-      coneGrad.addColorStop(0.55, `rgba(105, 146, 188, ${0.21 * visP})`);
-      coneGrad.addColorStop(1, `rgba(62, 98, 138, ${0.07 * visP})`);
-      ctx.fillStyle = coneGrad;
+      const cy = (TREE_TOP_Y + TREE_BOT_Y) * 0.51;
+      const pulse = 0.92 + 0.08 * Math.sin(timeSec * 2.6);
+      const aura = ctx.createRadialGradient(cx, cy, 18, cx, cy, 225 * pulse);
+      aura.addColorStop(0, `rgba(115, 192, 255, ${0.14 * visP})`);
+      aura.addColorStop(0.55, `rgba(72, 138, 215, ${0.06 * visP})`);
+      aura.addColorStop(1, "rgba(20, 45, 90, 0)");
+      ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.moveTo(cx, topY);
-      ctx.lineTo(cx - TREE_MAX_R * 0.64, botY);
-      ctx.lineTo(cx + TREE_MAX_R * 0.64, botY);
-      ctx.closePath();
+      ctx.ellipse(cx, cy, 205 * pulse, 255 * pulse, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      const darkCore = ctx.createRadialGradient(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.505, 6, cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.505, 118);
-      darkCore.addColorStop(0, `rgba(5, 11, 22, ${0.48 * visP})`);
-      darkCore.addColorStop(1, "rgba(5, 11, 22, 0)");
-      ctx.fillStyle = darkCore;
-      ctx.beginPath();
-      ctx.ellipse(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.505, 92, 145, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
 
     function drawHillsAndSnowman(timeSec) {
       const hillFar = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.88);
-      hillFar.addColorStop(0, "#567299");
-      hillFar.addColorStop(1, "#394f70");
+      hillFar.addColorStop(0, "#5c7ca6");
+      hillFar.addColorStop(1, "#3b5478");
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 12) {
@@ -553,9 +738,9 @@
       ctx.fill();
 
       const hillMid = ctx.createLinearGradient(0, H * 0.75, 0, H * 0.92);
-      hillMid.addColorStop(0, "#a6c2e3");
-      hillMid.addColorStop(0.55, "#83a2c9");
-      hillMid.addColorStop(1, "#6281aa");
+      hillMid.addColorStop(0, "#b4d0f0");
+      hillMid.addColorStop(0.55, "#89aad4");
+      hillMid.addColorStop(1, "#6485b0");
       ctx.beginPath();
       ctx.moveTo(0, H);
       const midRidge = [];
@@ -571,8 +756,8 @@
 
       ctx.beginPath();
       midRidge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.strokeStyle = "rgba(235, 246, 255, 0.85)";
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = "rgba(240, 249, 255, 0.9)";
+      ctx.lineWidth = 2.4;
       ctx.stroke();
 
       const sx = W * 0.872;
@@ -667,11 +852,13 @@
       });
 
       ctx.fillStyle = "#c92a37";
-      drawRoundRectPath(ctx, -11, -28.5, 22, 5.2, 2.5);
+      ctx.beginPath();
+      ctx.roundRect(-11, -28.5, 22, 5.2, 2.5);
       ctx.fill();
 
       ctx.fillStyle = "#e03e4b";
-      drawRoundRectPath(ctx, -7, -25, 6.5, 11.5, 2);
+      ctx.beginPath();
+      ctx.roundRect(-7, -25, 6.5, 11.5, 2);
       ctx.fill();
 
       ctx.save();
@@ -693,8 +880,8 @@
       ctx.restore();
 
       const hillFront = ctx.createLinearGradient(0, H * 0.83, 0, H);
-      hillFront.addColorStop(0, "#8aa7cc");
-      hillFront.addColorStop(1, "#557196");
+      hillFront.addColorStop(0, "#94b3da");
+      hillFront.addColorStop(1, "#57759c");
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 12) {
@@ -709,595 +896,102 @@
 
     function drawStar(cx, cy, timeSec, visP) {
       if (visP <= 0.01) return;
-      const pulse = 0.9 + 0.1 * Math.sin(timeSec * 5.2);
-      const rOut = 21 * visP * pulse;
-      const rIn = 9.0 * visP * pulse;
+      const pulse = 0.92 + 0.08 * Math.sin(timeSec * 5.2);
+      const rOut = 22.5 * visP * pulse;
+      const rIn = 9.5 * visP * pulse;
 
-      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rOut * 2.2);
-      grad.addColorStop(0, `rgba(225, 246, 255, ${0.62 * visP})`);
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rOut * 2.5);
+      grad.addColorStop(0, `rgba(235, 250, 255, ${0.72 * visP})`);
+      grad.addColorStop(0.5, `rgba(145, 212, 255, ${0.25 * visP})`);
       grad.addColorStop(1, "rgba(150, 210, 255, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, cy, rOut * 2.2, 0, Math.PI * 2);
+      ctx.arc(cx, cy, rOut * 2.5, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.sin(timeSec * 1.4) * 0.08);
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
         const ang = -Math.PI / 2 + (i * Math.PI) / 5;
         const rad = i % 2 === 0 ? rOut : rIn;
-        const px = cx + Math.cos(ang) * rad;
-        const py = cy + Math.sin(ang) * rad;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.closePath();
-      ctx.fillStyle = `rgba(215, 242, 255, ${0.22 + 0.25 * Math.sin(timeSec * 4)})`;
+      ctx.fillStyle = `rgba(225, 246, 255, ${0.28 + 0.25 * Math.sin(timeSec * 4)})`;
       ctx.fill();
-      ctx.strokeStyle = "#dff4ff";
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = "#e8f7ff";
+      ctx.lineWidth = 2.2;
       ctx.stroke();
+      ctx.restore();
     }
 
     let activeTextBoxes = [];
 
     function getNameLayout() {
       const totalLines = pyramidLines.length;
-      const longestLen = Math.max(1, ...pyramidLines.map((s) => s.length));
-      let baseSize = totalLines >= 6 ? 32 : 35;
-      if (longestLen >= 12) baseSize = Math.min(baseSize, 25);
-      else if (longestLen >= 9) baseSize = Math.min(baseSize, 29);
+      const longestLen = Math.max(1, Array.from(targetName.trim() || "Anh Thư").length);
+      const maxBlockH = (TREE_BOT_Y - TREE_TOP_Y) * 0.62;
 
-      const lineGap = Math.max(34, Math.round(baseSize * 1.25));
+      let baseSize = 34;
+      if (longestLen >= 16) baseSize = 19;
+      else if (longestLen >= 13) baseSize = 22;
+      else if (longestLen >= 10) baseSize = 25;
+      else if (longestLen >= 8) baseSize = 29;
+
+      if (totalLines >= 12) baseSize = Math.min(baseSize, 19);
+      else if (totalLines >= 9) baseSize = Math.min(baseSize, 22);
+      else if (totalLines >= 7) baseSize = Math.min(baseSize, 26);
+
+      let lineGap = Math.round(baseSize * 1.22);
+      if (totalLines > 1 && (totalLines - 1) * lineGap > maxBlockH) {
+        lineGap = Math.max(17, Math.floor(maxBlockH / (totalLines - 1)));
+        baseSize = Math.min(baseSize, Math.max(14, Math.round(lineGap * 0.84)));
+      }
+
       const blockHeight = Math.max(0, (totalLines - 1) * lineGap);
-      const treeCenterY = TREE_TOP_Y + (TREE_BOT_Y - TREE_TOP_Y) * 0.505;
+      const treeCenterY = TREE_TOP_Y + (TREE_BOT_Y - TREE_TOP_Y) * 0.51;
       const topY = treeCenterY - blockHeight * 0.5;
       return { totalLines, baseSize, lineGap, topY };
     }
 
-    // Lớp hạt tuyết lấp lánh phủ bám lên từng dòng chữ
-    const frostCache = new Map();
-    const frostOff = document.createElement("canvas");
-    frostOff.width = 400;
-    frostOff.height = 84;
-    const frostCtx = frostOff.getContext("2d");
-
-    function getFrostDotsForLine(lineStr, fontSize) {
-      const key = `${lineStr}__${fontSize}`;
-      if (frostCache.has(key)) return frostCache.get(key);
-
-      const cw = frostOff.width, ch = frostOff.height;
-      frostCtx.clearRect(0, 0, cw, ch);
-      frostCtx.font = `700 ${fontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-      frostCtx.textAlign = "center";
-      frostCtx.textBaseline = "middle";
-      frostCtx.fillStyle = "#ffffff";
-      frostCtx.fillText(lineStr, cw * 0.5, ch * 0.5);
-
-      const data = frostCtx.getImageData(0, 0, cw, ch).data;
-      const dots = [];
-      for (let y = 2; y < ch - 2; y += 3) {
-        for (let x = 2; x < cw - 2; x += 3) {
-          const idx = (y * cw + x) * 4;
-          if (data[idx + 3] > 105 && Math.random() < 0.62) {
-            dots.push({
-              ox: x - cw * 0.5 + (Math.random() - 0.5) * 2.2,
-              oy: y - ch * 0.5 - 1.2 + (Math.random() - 0.5) * 2.2,
-              r: 1.05 + Math.random() * 1.35,
-              phase: Math.random() * Math.PI * 2,
-              speed: 2.5 + Math.random() * 2.6,
-              drift: 0.5 + Math.random() * 0.9,
-            });
-          }
-        }
+    function getFittedLineFontSize(lineStr, baseSize) {
+      const len = Array.from(lineStr).length;
+      const maxTreeSpan = TREE_MAX_R * 1.4;
+      let size = baseSize;
+      if (len > 9) {
+        size = Math.min(size, Math.max(14, Math.round(baseSize * (9 / len))));
       }
-      frostCache.set(key, dots);
-      return dots;
+      ctx.font = `700 ${size}px "Quicksand", "Montserrat", system-ui, sans-serif`;
+      const w = ctx.measureText(lineStr).width;
+      if (w > maxTreeSpan && w > 0) {
+        size = Math.max(13, Math.floor(size * (maxTreeSpan / w)));
+      }
+      return size;
     }
 
     function updateActiveTextBoxes(timeSec) {
       activeTextBoxes = [];
-      if (pyramidLines.length === 0 || timeSec < T_TREE_END) return;
+      if (timeSec < T_TREE_END) return;
       const elapsed = timeSec - T_TREE_END;
       const { totalLines, baseSize, lineGap, topY } = getNameLayout();
-      const stepDur = 0.34;
+      const stepDur = Math.min(0.32, Math.max(0.11, 2.0 / Math.max(1, totalLines)));
       const riseP = Math.min(1, elapsed / 0.75);
       const easeRise = 1 - Math.pow(1 - riseP, 3);
-      const yOffsetRise = (1 - easeRise) * 85;
+      const yOffsetRise = (1 - easeRise) * 60;
 
       ctx.save();
       for (let idx = 0; idx < totalLines; idx++) {
         const lineStart = idx * stepDur;
         if (elapsed < lineStart) continue;
         const age = elapsed - lineStart;
-        const alpha = Math.min(1, age / 0.26);
+        const alpha = Math.min(1, age / 0.24);
         const lineStr = pyramidLines[idx];
-        const lineFontSize = lineStr.length > 10
-          ? Math.max(21, Math.round(baseSize * (10 / lineStr.length)))
-          : baseSize;
+        const lineFontSize = getFittedLineFontSize(lineStr, baseSize);
         ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
         const measuredW = ctx.measureText(lineStr).width;
         const ty = topY + idx * lineGap + yOffsetRise * (1 - idx / Math.max(1, totalLines));
-        activeTextBoxes.push({
-          cx: W * 0.5,
-          cy: ty,
-          halfW: measuredW * 0.5 + 18,
-          halfH: lineFontSize * 0.65 + 8,
-          alpha,
-        });
-      }
-      ctx.restore();
-    }
-
-    function drawPyramidName(timeSec) {
-      activeTextBoxes = [];
-      if (pyramidLines.length === 0 || timeSec < T_TREE_END) return;
-
-      const elapsed = timeSec - T_TREE_END;
-      const { totalLines, baseSize, lineGap, topY } = getNameLayout();
-      const stepDur = 0.34;
-
-      const riseP = Math.min(1, elapsed / 0.75);
-      const easeRise = 1 - Math.pow(1 - riseP, 3);
-      const yOffsetRise = (1 - easeRise) * 85;
-
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-
-      for (let idx = 0; idx < totalLines; idx++) {
-        const lineStart = idx * stepDur;
-        if (elapsed < lineStart) continue;
-
-        const age = elapsed - lineStart;
-        const alpha = Math.min(1, age / 0.26);
-        const popScale = 0.9 + 0.1 * Math.min(1, age / 0.26);
-
-        const lineStr = pyramidLines[idx];
-        const lineFontSize = lineStr.length > 10
-          ? Math.max(21, Math.round(baseSize * (10 / lineStr.length)))
-          : baseSize;
-        ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-        const measuredW = ctx.measureText(lineStr).width;
-        const ty = topY + idx * lineGap + yOffsetRise * (1 - idx / Math.max(1, totalLines));
-
-        activeTextBoxes.push({
-          cx: W * 0.5,
-          cy: ty,
-          halfW: measuredW * 0.5 + 18,
-          halfH: lineFontSize * 0.65 + 8,
-          alpha,
-        });
-
-        ctx.save();
-        ctx.translate(W * 0.5, ty);
-        ctx.scale(popScale, popScale);
-        ctx.globalAlpha = alpha;
-
-        const backGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, Math.max(36, measuredW * 0.62));
-        backGrad.addColorStop(0, "rgba(8, 16, 30, 0.72)");
-        backGrad.addColorStop(1, "rgba(8, 16, 30, 0)");
-        ctx.fillStyle = backGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, measuredW * 0.62 + 10, lineFontSize * 0.72, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.shadowColor = "rgba(165, 222, 255, 0.65)";
-        ctx.shadowBlur = 11;
-        ctx.fillStyle = "rgba(8, 16, 30, 0.85)";
-        ctx.fillText(lineStr, 1.5, 2);
-
-        ctx.fillStyle = "#f7fcff";
-        ctx.fillText(lineStr, 0, 0);
-        ctx.shadowBlur = 0;
-
-        // Lớp tuyết bám lấp lánh trên chữ
-        const frostDots = getFrostDotsForLine(lineStr, lineFontSize);
-        for (let i = 0; i < frostDots.length; i++) {
-          const fd = frostDots[i];
-          const jx = Math.cos(timeSec * fd.speed + fd.phase) * fd.drift;
-          const jy = Math.sin(timeSec * fd.speed * 0.85 + fd.phase) * fd.drift;
-          const tw = 0.68 + 0.32 * Math.sin(timeSec * 4.4 + fd.phase);
-          ctx.globalAlpha = alpha * tw;
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(fd.ox + jx, fd.oy + jy, fd.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.restore();
-      }
-
-      ctx.restore();
-    }
-
-    function drawFallingWishesAndPhotos(dt, timeSec) {
-      if (timeSec < T_NAME_END) return;
-      const fadeIn = Math.min(1, (timeSec - T_NAME_END) / 0.6);
-
-      ctx.save();
-      ctx.font = '600 15.5px "Quicksand", "Montserrat", sans-serif';
-      ctx.textAlign = "center";
-      const groundLimitY = H * 0.768;
-      for (const w of fallingWishes) {
-        if (!w.landed) {
-          w.y += w.vy * dt;
-          if (w.y >= groundLimitY) {
-            w.y = groundLimitY;
-            w.landed = true;
-            w.dwellTimer = 1.65;
-            w.fadeTimer = 0.85;
-          }
-        } else {
-          if (w.dwellTimer > 0) {
-            w.dwellTimer -= dt;
-          } else {
-            w.fadeTimer -= dt;
-            if (w.fadeTimer <= 0) {
-              Object.assign(w, spawnFallingWish(-28 - Math.random() * 110));
-              continue;
-            }
-          }
-        }
-        const curX = w.x + Math.sin(timeSec * w.freq + w.phase) * w.sway;
-        const outAlpha = w.landed && w.dwellTimer <= 0 ? Math.max(0, w.fadeTimer / 0.85) : 1.0;
-        const inTreeCenter = Math.abs(curX - W * 0.5) < 95 && w.y > TREE_TOP_Y + 45 && w.y < TREE_BOT_Y - 30;
-        const a = w.alpha * fadeIn * outAlpha * (inTreeCenter ? 0.16 : 1.0);
-        ctx.fillStyle = `rgba(10, 20, 36, ${a * 0.6})`;
-        ctx.fillText(w.text, curX + 1, w.y + 1.5);
-        ctx.fillStyle = `rgba(235, 247, 255, ${a})`;
-        ctx.fillText(w.text, curX, w.y);
-      }
-      ctx.restore();
-
-      const cw = 84, ch = 112;
-      for (let i = 0; i < fallingPhotos.length; i++) {
-        const p = fallingPhotos[i];
-        p.y += p.vy * dt;
-        const curX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
-        if (p.y > H * 0.78) {
-          const nextImg = pickNextImage() || p.img;
-          Object.assign(p, spawnFallingPhoto(nextImg, p.slotIdx, p.totalSlots, -80 - Math.random() * 35));
-          continue;
-        }
-        if (!p.img || !p.img.complete || p.img.naturalWidth === 0) continue;
-
-        ctx.save();
-        ctx.globalAlpha = fadeIn * 0.96;
-        ctx.translate(curX, p.y);
-        ctx.rotate(p.rot);
-
-        const x = -cw / 2, y = -ch / 2;
-        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-        ctx.shadowBlur = 12;
-        drawRoundRectPath(ctx, x, y, cw, ch, 12);
-        ctx.clip();
-
-        const srcDrawable = p.img.drawable || p.img;
-        const iw = p.img.naturalWidth, ih = p.img.naturalHeight;
-        const scale = Math.max(cw / iw, ch / ih);
-        const dw = iw * scale, dh = ih * scale;
-        ctx.drawImage(srcDrawable, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
-
-        ctx.strokeStyle = "rgba(225, 242, 255, 0.55)";
-        ctx.lineWidth = 1.5;
-        drawRoundRectPath(ctx, x, y, cw, ch, 12);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    const progressRow = document.getElementById("progressRow");
-    const phaseLabel = document.getElementById("phaseLabel");
-    const trackFill = document.getElementById("trackFill");
-    const actionPills = document.getElementById("actionPills");
-    const clearPhotoBtn = document.getElementById("clearPhotoBtn");
-    const photoCountHint = document.getElementById("photoCountHint");
-
-    function updateTimelineUI() {
-      if (t < T_NAME_END) {
-        progressRow.classList.remove("hidden");
-        actionPills.classList.add("hidden");
-        const pct = Math.min(100, (t / T_NAME_END) * 100);
-        trackFill.style.width = `${pct}%`;
-
-        if (t < T_SNOW_END) {
-          phaseLabel.textContent = "Tuyết rơi";
-        } else if (t < T_TREE_END) {
-          phaseLabel.textContent = "Lộc tuyết dựng cây";
-        } else {
-          phaseLabel.textContent = "Hiện tên của bạn";
-        }
-      } else {
-        progressRow.classList.add("hidden");
-        actionPills.classList.remove("hidden");
-      }
-    }
-
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      t += dt;
-
-      updateTimelineUI();
-
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
-      skyGrad.addColorStop(0, "#08101e");
-      skyGrad.addColorStop(0.75, "#112038");
-      skyGrad.addColorStop(1, "#182c4c");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      if (fxEnabled) {
-        for (const d of snowDots) {
-          d.y += d.vy * dt;
-          d.x = (d.x + (d.vx + 10 * Math.sin(t * 1.3 + d.phase)) * dt + W) % W;
-          if (d.y > H * 0.79) {
-            d.y = -12;
-            d.x = Math.random() * W;
-          }
-          ctx.fillStyle = `rgba(225, 242, 255, ${d.alpha})`;
-          ctx.beginPath();
-          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        for (const fl of snowFlakes) {
-          fl.y += fl.vy * dt;
-          fl.x += Math.cos(t * fl.freq + fl.phase) * fl.sway * dt;
-          fl.rot += fl.vrot * dt;
-          if (fl.y > H * 0.76) {
-            fl.y = -24;
-            fl.x = 20 + Math.random() * (W - 40);
-          }
-          drawSnowflake6(fl);
-        }
-      }
-
-      drawHillsAndSnowman(t);
-
-      const treeVisP = Math.max(0, Math.min(1, (t - (T_SNOW_END + 0.35)) / 0.85));
-      drawTreeConeLight(t, treeVisP);
-
-      updateActiveTextBoxes(t);
-      const hasName = pyramidLines.length > 0;
-
-      for (const pt of coneParticles) {
-        if (t < pt.t0) continue;
-        const age = t - pt.t0;
-        const appear = Math.min(1, age / 0.45);
-        const depthNorm = (pt.depth + 1) * 0.5;
-        const depthFactor = 0.28 + 0.56 * depthNorm;
-        const twinkle = 0.78 + 0.22 * Math.sin(t * 3.6 + pt.phase);
-
-        let textMask = 1.0;
-        if (hasName && activeTextBoxes.length > 0) {
-          for (const box of activeTextBoxes) {
-            if (Math.abs(pt.x - box.cx) < box.halfW && Math.abs(pt.y - box.cy) < box.halfH) {
-              textMask = Math.min(textMask, 1.0 - 0.88 * box.alpha);
-            }
-          }
-        }
-
-        const alpha = appear * depthFactor * twinkle * textMask;
-        if (alpha <= 0.02) continue;
-
-        ctx.fillStyle = `rgba(218, 242, 255, ${Math.min(1, alpha)})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r * (0.65 + 0.45 * depthNorm), 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      for (let i = 0; i < spiralParticles.length; i++) {
-        const sp = spiralParticles[i];
-        if (t < sp.t0) continue;
-        const age = t - sp.t0;
-        const appear = Math.min(1, age / 0.32);
-        const depthNorm = (sp.depth + 1) * 0.5;
-        const depthFactor = 0.34 + 0.56 * depthNorm;
-        const pulse = 0.76 + 0.24 * Math.sin(t * 4.5 - i * 0.18);
-
-        let textMask = 1.0;
-        if (hasName && activeTextBoxes.length > 0) {
-          for (const box of activeTextBoxes) {
-            if (Math.abs(sp.x - box.cx) < box.halfW && Math.abs(sp.y - box.cy) < box.halfH) {
-              textMask = Math.min(textMask, 1.0 - 0.82 * box.alpha);
-            }
-          }
-        }
-
-        const alpha = appear * depthFactor * pulse * textMask;
-        if (alpha <= 0.02) continue;
-
-        ctx.fillStyle = `rgba(225, 246, 255, ${Math.min(1, alpha)})`;
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 1.7 + 0.85 * depthNorm, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      const starVisP = Math.max(0, Math.min(1, (t - (T_TREE_END - 0.85)) / 0.65));
-      drawStar(W * 0.5, TREE_TOP_Y - 14, t, starVisP);
-
-      drawPyramidName(t);
-
-      if (fxEnabled) {
-        drawFallingWishesAndPhotos(dt, t);
-      }
-
-      requestAnimationFrame(loop);
-    }
-
-    function restartWithName(newName) {
-      targetName = (newName || "").trim();
-      pyramidLines = makePyramidLines(targetName);
-      t = 0;
-      lastTime = performance.now();
-      resetFallingItems();
-      updateTimelineUI();
-    }
-
-    const nameInput = document.getElementById("nameInput");
-    document.getElementById("createBtn").addEventListener("click", () => {
-      restartWithName(nameInput.value);
-    });
-    nameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") restartWithName(nameInput.value);
-    });
-
-    document.getElementById("skipBtn").addEventListener("click", () => {
-      if (t < T_NAME_END) {
-        t = T_NAME_END;
-        updateTimelineUI();
-      }
-    });
-
-    function syncFxBtnText() {
-      const label = fxEnabled ? "Tắt hiệu ứng" : "Bật hiệu ứng";
-      document.getElementById("toggleFxBtn").textContent = label;
-      document.getElementById("toggleFxBtn2").textContent = label;
-    }
-
-    document.getElementById("toggleFxBtn").addEventListener("click", () => {
-      fxEnabled = !fxEnabled;
-      syncFxBtnText();
-    });
-    document.getElementById("toggleFxBtn2").addEventListener("click", () => {
-      fxEnabled = !fxEnabled;
-      syncFxBtnText();
-    });
-
-    document.getElementById("replayBtn").addEventListener("click", () => {
-      restartWithName(targetName);
-    });
-
-    const photoInput = document.getElementById("photoInput");
-    photoInput.addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-
-      uploadedImages.length = 0;
-      let loadedCount = 0;
-      const total = files.length;
-
-      files.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            uploadedImages.push(img);
-            loadedCount++;
-            if (loadedCount === total) {
-              clearPhotoBtn.style.display = "inline-block";
-              photoCountHint.textContent = `Đã chọn ${uploadedImages.length} ảnh`;
-              resetFallingItems();
-              showToast(`Đã thêm ${uploadedImages.length} ảnh rơi`);
-            }
-          };
-          img.onerror = () => {
-            loadedCount++;
-            if (loadedCount === total && uploadedImages.length > 0) {
-              clearPhotoBtn.style.display = "inline-block";
-              photoCountHint.textContent = `Đã chọn ${uploadedImages.length} ảnh`;
-              resetFallingItems();
-            }
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      });
-
-      photoInput.value = "";
-    });
-
-    clearPhotoBtn.addEventListener("click", () => {
-      uploadedImages.length = 0;
-      fallingPhotos.length = 0;
-      clearPhotoBtn.style.display = "none";
-      photoCountHint.textContent = "Chưa thêm ảnh";
-      showToast("Đã bỏ ảnh rơi");
-    });
-
-    document.getElementById("editWishBtn").addEventListener("click", () => {
-      const current = customWishPool.join(" | ");
-      const input = prompt("Nhập lời chúc rơi (ngăn cách bằng dấu |):", current);
-      if (input === null) return;
-      const parts = input.split("|").map((s) => s.trim()).filter(Boolean);
-      if (parts.length) {
-        customWishPool = parts;
-        resetFallingItems();
-        showToast("Đã cập nhật chữ rơi");
-      }
-    });
-
-    let recorder = null;
-    let recordChunks = [];
-    let isRecording = false;
-    const recordBtn = document.getElementById("recordBtn");
-
-    function pickSupportedMimeType() {
-      if (typeof MediaRecorder === "undefined") return "";
-      const candidates = [
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-        "video/mp4",
-      ];
-      return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
-    }
-
-    recordBtn.addEventListener("click", () => {
-      if (isRecording && recorder) {
-        recorder.stop();
-        return;
-      }
-
-      if (typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
-        showToast("Trình duyệt không hỗ trợ quay trực tiếp canvas");
-        return;
-      }
-
-      const stream = canvas.captureStream(30);
-      const mimeType = pickSupportedMimeType();
-      recordChunks = [];
-
-      try {
-        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      } catch (err) {
-        showToast("Không thể khởi tạo quay video");
-        return;
-      }
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) recordChunks.push(ev.data);
-      };
-
-      recorder.onstop = () => {
-        isRecording = false;
-        recordBtn.textContent = "⬇ Tải video";
-        if (!recordChunks.length) {
-          showToast("Video trống, thử quay lại nhé");
-          return;
-        }
-        const blob = new Blob(recordChunks, { type: recorder.mimeType || "video/webm" });
-        const ext = (recorder.mimeType || "").includes("mp4") ? "mp4" : "webm";
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        const safeName = (targetName || "cay-thong").replace(/[^\w\-]+/g, "_");
-        a.download = `${safeName}-noel.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast("Đã tải video cây thông");
-      };
-
-      recorder.start(200);
-      isRecording = true;
-      recordBtn.textContent = "⏹ Dừng lưu";
-      showToast("Đang quay video... bấm Dừng lưu khi xong");
-    });
-
-    requestAnimationFrame(loop);
-  </script>
-</body>
-</html>
