@@ -218,12 +218,13 @@
             <input type="file" id="photoInput" accept="image/*" multiple />
           </label>
           <button id="frameModeBtn">Khung: Tự động</button>
+          <button id="toggleFrameBorderBtn">Viền: Bật</button>
           <button id="editWishBtn">Sửa chữ rơi</button>
           <button id="clearPhotoBtn" style="display:none;">Bỏ ảnh</button>
         </div>
 
         <div class="trim-tip" id="trimTip">
-          Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s chữ lên & ảnh rơi
+          Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s rơi chữ & ảnh
         </div>
       </div>
     </div>
@@ -272,6 +273,7 @@
     ];
     const FRAME_MODES = [{ id: "auto", label: "Khung: Tự động" }, ...FRAME_SOURCES];
     let frameModeIdx = 0;
+    let showFrameBorder = true;
 
     const loadedFrameSprites = new Map();
 
@@ -563,7 +565,6 @@
       };
     });
 
-    // Chữ trồi từ dưới lên, lướt nhẹ qua khung hình và tan dần khi lên cao
     function spawnFallingWish(initialY = null) {
       const text = customWishPool[Math.floor(Math.random() * customWishPool.length)];
       const leftSide = Math.random() < 0.5;
@@ -573,12 +574,12 @@
       return {
         text,
         x,
-        y: initialY !== null ? initialY : (H * 0.76 + Math.random() * 120),
-        vy: 28 + Math.random() * 14,
+        y: initialY !== null ? initialY : -24 - Math.random() * 160,
+        vy: 30 + Math.random() * 16,
         sway: 7 + Math.random() * 8,
         freq: 0.85 + Math.random() * 0.6,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.86 + Math.random() * 0.12,
+        alpha: 0.82 + Math.random() * 0.16,
         dwellTimer: 0,
         fadeTimer: 0,
         landed: false,
@@ -634,17 +635,17 @@
       const shownCount = getTargetPhotoCount();
       if (shownCount > 0) {
         tipEl.textContent =
-          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s chữ lên & ${shownCount} ảnh rơi (~${estSec}s)`;
+          `Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s rơi ${shownCount} ảnh (quay đủ ~${estSec}s)`;
       } else {
         tipEl.textContent =
-          `Gợi ý căn cắt: 0–4.8s cây · 4.8–7.2s tên · từ 7.2s chữ bay lên (quay đủ ~${estSec}s)`;
+          `Gợi ý căn cắt: 0–4.8s dựng cây · 4.8–7.2s tên · từ 7.2s rơi chữ (quay đủ ~${estSec}s)`;
       }
     }
 
     function resetFallingItems() {
       fallingWishes.length = 0;
       for (let i = 0; i < 6; i++) {
-        fallingWishes.push(spawnFallingWish(H * 0.72 + i * 95));
+        fallingWishes.push(spawnFallingWish(-30 - i * 135));
       }
       fallingPhotos.length = 0;
       const shownCount = getTargetPhotoCount();
@@ -659,7 +660,6 @@
 
     resetFallingItems();
 
-    // Khung bám sát kích thước ảnh và co giãn viền theo từng ảnh để không bị viền to quá khổ
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const x = -cw / 2;
       const y = -ch / 2;
@@ -679,7 +679,9 @@
       ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
       ctx.restore();
 
-      // 2. Lớp khung viền bám khít kích thước ảnh (viền mỏng gọn, không phình quá khổ)
+      // 2. Lớp khung viền bám khít kích thước ảnh (có thể bật/tắt)
+      if (!showFrameBorder) return;
+
       const padX = Math.max(4, Math.min(9, Math.round(cw * 0.065)));
       const padY = Math.max(5, Math.min(11, Math.round(ch * 0.065)));
       if (sprite && sprite.width > 0 && sprite.height > 0) {
@@ -771,56 +773,61 @@
       ctx.save();
       ctx.translate(gx, gy + bob);
 
-      // Bóng đổ trên tuyết
-      ctx.fillStyle = "rgba(22, 36, 58, 0.35)";
+      // Bóng đổ đậm hơn một chút trên tuyết
+      ctx.fillStyle = "rgba(18, 30, 50, 0.48)";
       ctx.beginPath();
-      ctx.ellipse(0, 2, gw * 0.58, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 2.5, gw * 0.62, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Thân hộp
+      // Thân hộp tô đậm sắc & có viền nhẹ
       const bodyTop = -gh + 6;
       const bodyH = gh - 6;
       ctx.fillStyle = boxColor;
       ctx.beginPath();
       ctx.roundRect(-gw / 2, bodyTop, gw, bodyH, 3);
       ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
 
-      // Nắp hộp
-      const lidH = Math.max(5, Math.round(gh * 0.24));
+      // Nắp hộp tô đậm hơn phía trên
+      const lidH = Math.max(5, Math.round(gh * 0.25));
       ctx.fillStyle = boxColor;
       ctx.beginPath();
       ctx.roundRect(-gw / 2 - 2, bodyTop - lidH + 2, gw + 4, lidH, 2.5);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
-      ctx.fillRect(-gw / 2 - 2, bodyTop - lidH + 2, gw + 4, 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.fillRect(-gw / 2 - 2, bodyTop - lidH + 2, gw + 4, 2.5);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+      ctx.fillRect(-gw / 2 - 2, bodyTop + 1, gw + 4, 2);
 
-      // Ruy-băng dọc & ngang
-      const rw = Math.max(3, Math.round(gw * 0.16));
+      // Ruy-băng dọc & ngang tô rõ
+      const rw = Math.max(3.5, Math.round(gw * 0.17));
       ctx.fillStyle = ribbonColor;
       ctx.fillRect(-rw / 2, bodyTop - lidH + 2, rw, bodyH + lidH - 2);
-      ctx.fillRect(-gw / 2, bodyTop + bodyH * 0.42, gw, Math.max(2.5, rw * 0.75));
+      ctx.fillRect(-gw / 2, bodyTop + bodyH * 0.42, gw, Math.max(3, rw * 0.8));
 
-      // Nơ trên nắp
+      // Nơ trên nắp tô dày dặn
       const bowY = bodyTop - lidH + 1;
       ctx.strokeStyle = ribbonColor;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(-rw * 0.85, bowY - 2.5, rw * 0.9, 3.2, -0.35, 0, Math.PI * 2);
-      ctx.ellipse(rw * 0.85, bowY - 2.5, rw * 0.9, 3.2, 0.35, 0, Math.PI * 2);
+      ctx.ellipse(-rw * 0.9, bowY - 2.6, rw * 0.95, 3.4, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(rw * 0.9, bowY - 2.6, rw * 0.95, 3.4, 0.35, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.restore();
     }
 
     function drawHillsAndSnowman(timeSec) {
-      // Đồi tuyết xa lớp 1
-      const hillFar = ctx.createLinearGradient(0, H * 0.71, 0, H * 0.88);
+      // Đồi tuyết xa liền mạch toàn chiều ngang
+      const hillFar = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.88);
       hillFar.addColorStop(0, "#5c7ca6");
       hillFar.addColorStop(1, "#3b5478");
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.742 - 17 * Math.sin(x * 0.009 + 0.5) - 7 * Math.cos(x * 0.018);
+        const y = H * 0.745 - 16 * Math.sin(x * 0.009 + 0.5) - 7 * Math.cos(x * 0.018);
         ctx.lineTo(x, y);
       }
       ctx.lineTo(W, H);
@@ -828,22 +835,7 @@
       ctx.fillStyle = hillFar;
       ctx.fill();
 
-      // Đồi tuyết phụ bên trái cho dày tầng
-      const hillLeft = ctx.createLinearGradient(0, H * 0.73, 0, H * 0.90);
-      hillLeft.addColorStop(0, "#9abae2");
-      hillLeft.addColorStop(1, "#55749c");
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W * 0.62; x += 12) {
-        const y = H * 0.762 + 12 * Math.cos(x * 0.011 + 0.4);
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W * 0.62, H);
-      ctx.closePath();
-      ctx.fillStyle = hillLeft;
-      ctx.fill();
-
-      // Đồi tuyết giữa
+      // Đồi tuyết giữa liền mạch toàn chiều ngang
       const hillMid = ctx.createLinearGradient(0, H * 0.75, 0, H * 0.92);
       hillMid.addColorStop(0, "#b4d0f0");
       hillMid.addColorStop(0.55, "#89aad4");
@@ -1001,7 +993,7 @@
 
       ctx.restore();
 
-      // Đồi tuyết trước lớp 1
+      // Đồi tuyết trước liền mạch toàn chiều ngang
       const hillFront = ctx.createLinearGradient(0, H * 0.83, 0, H);
       hillFront.addColorStop(0, "#94b3da");
       hillFront.addColorStop(1, "#57759c");
@@ -1014,21 +1006,6 @@
       ctx.lineTo(W, H);
       ctx.closePath();
       ctx.fillStyle = hillFront;
-      ctx.fill();
-
-      // Đồi tuyết tiền cảnh sát mép dưới
-      const hillNear = ctx.createLinearGradient(0, H * 0.88, 0, H);
-      hillNear.addColorStop(0, "#bfd9f7");
-      hillNear.addColorStop(1, "#6f8eb6");
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 12) {
-        const y = H * 0.892 + 10 * Math.cos(x * 0.011 - 0.8);
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fillStyle = hillNear;
       ctx.fill();
     }
 
@@ -1144,6 +1121,7 @@
       ctx.restore();
     }
 
+    // Chữ trên cây đẩy từ dưới lên
     function drawPyramidText(timeSec) {
       if (timeSec < T_TREE_END) return;
       const elapsed = timeSec - T_TREE_END;
@@ -1212,6 +1190,7 @@
       const clearPhotoBtn = document.getElementById("clearPhotoBtn");
       const photoCountHint = document.getElementById("photoCountHint");
       const frameModeBtn = document.getElementById("frameModeBtn");
+      const toggleFrameBorderBtn = document.getElementById("toggleFrameBorderBtn");
 
       if (photoCountHint) {
         photoCountHint.textContent = uploadedImages.length > 0
@@ -1223,6 +1202,9 @@
       }
       if (frameModeBtn) {
         frameModeBtn.textContent = FRAME_MODES[frameModeIdx].label;
+      }
+      if (toggleFrameBorderBtn) {
+        toggleFrameBorderBtn.textContent = showFrameBorder ? "Viền: Bật" : "Viền: Tắt";
       }
 
       if (t < T_NAME_END) {
@@ -1335,10 +1317,10 @@
       updateActiveTextBoxes(t);
       drawPyramidText(t);
 
-      // Chữ đi từ dưới lên mượt mà
+      // Chữ rơi vẫn rơi từ trên xuống như cũ
       if (t >= T_NAME_END) {
-        const wishTopFadeY = H * 0.14;
-        const wishVanishY = H * 0.05;
+        const wishGroundY = H * 0.725;
+        const wishVanishY = H * 0.76;
         ctx.save();
         ctx.font = '700 13.5px "Quicksand", "Montserrat", system-ui, sans-serif';
         ctx.textAlign = "center";
@@ -1347,23 +1329,22 @@
         for (let i = 0; i < fallingWishes.length; i++) {
           const wItem = fallingWishes[i];
           if (fxEnabled) {
-            wItem.y -= wItem.vy * dt;
+            wItem.y += wItem.vy * dt;
           }
           const swayX = wItem.x + Math.sin(t * wItem.freq + wItem.phase) * wItem.sway;
+          const fadeIn = Math.min(1, Math.max(0, (wItem.y + 20) / 40));
 
-          const bottomFade = Math.min(1, Math.max(0, (H * 0.82 - wItem.y) / 45));
-          const topFade = wItem.y >= wishTopFadeY
-            ? 1.0
-            : Math.max(0, 1 - (wishTopFadeY - wItem.y) / Math.max(1, wishTopFadeY - wishVanishY));
-          const fadeMul = Math.min(bottomFade, topFade);
-
-          if (wItem.y < wishVanishY || fadeMul <= 0.01) {
-            const resp = spawnFallingWish(H * 0.75 + Math.random() * 65);
+          if (wItem.y > wishVanishY) {
+            const resp = spawnFallingWish(-28 - Math.random() * 55);
             Object.assign(wItem, resp);
             continue;
           }
 
-          ctx.globalAlpha = wItem.alpha * fadeMul;
+          const groundFade = wItem.y <= wishGroundY
+            ? 1.0
+            : Math.max(0, 1 - (wItem.y - wishGroundY) / Math.max(1, wishVanishY - wishGroundY));
+
+          ctx.globalAlpha = wItem.alpha * fadeIn * groundFade;
           ctx.fillStyle = "#f2f9ff";
           ctx.shadowColor = "rgba(145, 210, 255, 0.72)";
           ctx.shadowBlur = 9;
@@ -1493,9 +1474,14 @@
       updateUiState();
     });
 
+    document.getElementById("toggleFrameBorderBtn").addEventListener("click", () => {
+      showFrameBorder = !showFrameBorder;
+      updateUiState();
+    });
+
     document.getElementById("editWishBtn").addEventListener("click", () => {
       const current = customWishPool.join(" | ");
-      const ans = prompt("Nhập các câu chữ bay lên (cách nhau bởi dấu |):", current);
+      const ans = prompt("Nhập các câu chữ rơi (cách nhau bởi dấu |):", current);
       if (ans !== null) {
         const parts = ans.split("|").map((s) => s.trim()).filter(Boolean);
         if (parts.length > 0) {
