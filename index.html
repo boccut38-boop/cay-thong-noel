@@ -255,25 +255,89 @@
     const PHOTO_AVG_SPEED = 42;
     const PHOTO_STAGGER_Y = 205;
 
-    const FRAME_MODES = [
-      { id: "auto", label: "Khung: Tự động" },
-      { id: "wave_denim", label: "1. Sóng xanh" },
-      { id: "hello_blue", label: "2. Táo Hello" },
-      { id: "black_cat", label: "3. Black Cat" },
-      { id: "stitch_blue", label: "4. Stitch xanh" },
-      { id: "wink_pink", label: "5. Wink hồng" },
-      { id: "danger_tape", label: "6. Danger tape" },
-      { id: "skull_check", label: "7. Caro đầu lâu" },
-      { id: "snoopy_bday", label: "8. Snoopy sinh nhật" },
-      { id: "yarn_cats", label: "9. Mèo cuộn len" },
-      { id: "music_blue", label: "10. Băng nhạc xanh" },
-      { id: "rock_skull", label: "11. Piano đầu lâu" },
-      { id: "chiikawa_pink", label: "12. Chiikawa hồng" },
-      { id: "melody_pink", label: "13. My Melody" },
+    // 3 khung đầu + 13 khung sau lấy đúng tên file ông gửi
+    const FRAME_SOURCES = [
+      { id: "f01", label: "1. Khung 1", file: "frame1.jpg" },
+      { id: "f02", label: "2. Khung 2", file: "frame2.jpg" },
+      { id: "f03", label: "3. Khung 3", file: "frame3.jpg" },
+      { id: "f04", label: "4. Khung 4", file: "frame4.jpg" },
+      { id: "f05", label: "5. Khung 5", file: "frame5.jpg" },
+      { id: "f06", label: "6. Khung 6", file: "frame6.jpg" },
+      { id: "f07", label: "7. Khung 7", file: "frame7.jpg" },
+      { id: "f08", label: "8. Khung 8", file: "frame8.jpg" },
+      { id: "f09", label: "9. Khung 9", file: "frame9.jpg" },
+      { id: "f10", label: "10. Khung 10", file: "frame10.jpg" },
+      { id: "f11", label: "11. Khung 11", file: "frame11.jpg" },
+      { id: "f12", label: "12. Khung 12", file: "frame12.jpg" },
+      { id: "f13", label: "13. Khung 13", file: "frame13.jpg" },
     ];
+    const FRAME_MODES = [{ id: "auto", label: "Khung: Tự động" }, ...FRAME_SOURCES];
     let frameModeIdx = 0;
 
-    const FRAME_CYCLE_IDS = FRAME_MODES.slice(1).map((m) => m.id);
+    // Tách nền trắng bao quanh khung sticker để viền khung nổi lên trên ảnh
+    const loadedFrameSprites = new Map();
+
+    function keyOutOuterWhite(img) {
+      if (!img || !img.width || !img.height) return img;
+      const off = document.createElement("canvas");
+      off.width = img.width;
+      off.height = img.height;
+      const octx = off.getContext("2d");
+      if (!octx) return img;
+      octx.drawImage(img, 0, 0);
+      try {
+        const imgData = octx.getImageData(0, 0, off.width, off.height);
+        const data = imgData.data;
+        const w = off.width, h = off.height;
+        const visited = new Uint8Array(w * h);
+        const queue = [];
+
+        const isNearWhite = (idx) => {
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+          return a > 10 && r >= 236 && g >= 236 && b >= 236;
+        };
+
+        for (let x = 0; x < w; x++) {
+          queue.push(x);
+          queue.push((h - 1) * w + x);
+        }
+        for (let y = 0; y < h; y++) {
+          queue.push(y * w);
+          queue.push(y * w + (w - 1));
+        }
+
+        let head = 0;
+        while (head < queue.length) {
+          const p = queue[head++];
+          if (p < 0 || p >= w * h || visited[p]) continue;
+          visited[p] = 1;
+          const px = p * 4;
+          if (!isNearWhite(px)) continue;
+          data[px + 3] = 0;
+
+          const col = p % w;
+          const row = (p - col) / w;
+          if (col > 0) queue.push(p - 1);
+          if (col < w - 1) queue.push(p + 1);
+          if (row > 0) queue.push(p - w);
+          if (row < h - 1) queue.push(p + w);
+        }
+
+        octx.putImageData(imgData, 0, 0);
+      } catch (_) {}
+      return off;
+    }
+
+    function loadAllFrameSprites() {
+      for (const f of FRAME_SOURCES) {
+        const im = new Image();
+        im.onload = () => {
+          loadedFrameSprites.set(f.id, keyOutOuterWhite(im));
+        };
+        im.src = f.file;
+      }
+    }
+    loadAllFrameSprites();
 
     let targetName = "Anh Thư";
     let customWishPool = ["Merry Christmas", "Giáng sinh an lành"];
@@ -285,7 +349,6 @@
     const fallingWishes = [];
     const fallingPhotos = [];
 
-    // Mỗi dòng thêm đúng 1 chữ (tính theo ký tự hiển thị/âm chữ, giữ nguyên dấu tiếng Việt)
     function makePyramidLines(name) {
       const clean = name.trim().replace(/\s+/g, " ") || "Anh Thư";
       const chars = Array.from(clean);
@@ -479,10 +542,10 @@
       };
     }
 
-    function resolveFrameStyle(orderIdx) {
+    function resolveFrameId(orderIdx) {
       const mode = FRAME_MODES[frameModeIdx].id;
       if (mode === "auto") {
-        return FRAME_CYCLE_IDS[orderIdx % FRAME_CYCLE_IDS.length];
+        return FRAME_SOURCES[orderIdx % FRAME_SOURCES.length].id;
       }
       return mode;
     }
@@ -551,223 +614,6 @@
 
     resetFallingItems();
 
-    function drawMiniHeart(c2d, cx, cy, r, fill, stroke) {
-      c2d.save();
-      c2d.translate(cx, cy);
-      c2d.beginPath();
-      c2d.moveTo(0, r * 0.75);
-      c2d.bezierCurveTo(-r * 1.35, -r * 0.1, -r * 0.85, -r * 1.15, 0, -r * 0.35);
-      c2d.bezierCurveTo(r * 0.85, -r * 1.15, r * 1.35, -r * 0.1, 0, r * 0.75);
-      c2d.closePath();
-      if (fill) { c2d.fillStyle = fill; c2d.fill(); }
-      if (stroke) { c2d.strokeStyle = stroke; c2d.lineWidth = 1.4; c2d.stroke(); }
-      c2d.restore();
-    }
-
-    function drawMiniStar(c2d, cx, cy, rOut, rIn, fill, stroke) {
-      c2d.save();
-      c2d.translate(cx, cy);
-      c2d.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 5;
-        const r = i % 2 === 0 ? rOut : rIn;
-        if (i === 0) c2d.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else c2d.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      c2d.closePath();
-      if (fill) { c2d.fillStyle = fill; c2d.fill(); }
-      if (stroke) { c2d.strokeStyle = stroke; c2d.lineWidth = 1.3; c2d.stroke(); }
-      c2d.restore();
-    }
-
-    function drawMiniCatHead(c2d, cx, cy, r, fill, stroke) {
-      c2d.save();
-      c2d.translate(cx, cy);
-      c2d.beginPath();
-      c2d.moveTo(-r * 0.85, -r * 0.15);
-      c2d.lineTo(-r * 0.92, -r * 1.05);
-      c2d.lineTo(-r * 0.25, -r * 0.78);
-      c2d.quadraticCurveTo(0, -r * 0.92, r * 0.25, -r * 0.78);
-      c2d.lineTo(r * 0.92, -r * 1.05);
-      c2d.lineTo(r * 0.85, -r * 0.15);
-      c2d.arc(0, r * 0.05, r * 0.88, 0, Math.PI);
-      c2d.closePath();
-      c2d.fillStyle = fill;
-      c2d.fill();
-      if (stroke) { c2d.strokeStyle = stroke; c2d.lineWidth = 1.5; c2d.stroke(); }
-      c2d.restore();
-    }
-
-    function drawFrameDecoOuter(styleId, x, y, cw, ch) {
-      const pad = 10;
-      const fx = x - pad;
-      const fy = y - pad;
-      const fw = cw + pad * 2;
-      const fh = ch + pad * 2;
-
-      if (styleId === "wave_denim") {
-        ctx.fillStyle = "#e8eff7";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#3a6696";
-        ctx.lineWidth = 2.2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#3b6e9c";
-        ctx.beginPath();
-        ctx.arc(fx - 2, fy + fh - 4, 15, -Math.PI * 0.6, Math.PI * 0.25);
-        ctx.arc(fx + 10, fy + 2, 12, 0, Math.PI * 0.75);
-        ctx.fill();
-        drawMiniStar(ctx, fx + fw + 3, fy + 4, 8, 3.8, "#5883b0", "#ffffff");
-        drawMiniStar(ctx, fx + fw - 4, fy + fh + 3, 7, 3.4, "#6f97c2", "#ffffff");
-      } else if (styleId === "hello_blue") {
-        ctx.fillStyle = "#2b3d7a";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#171d33";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#ff6358";
-        ctx.font = '700 10px "Quicksand", sans-serif';
-        ctx.fillText("Hello!!", fx + 24, fy + 8);
-        ctx.fillStyle = "#e34234";
-        ctx.beginPath();
-        ctx.arc(fx - 2, fy - 2, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#1c1c1c";
-        ctx.stroke();
-        drawMiniCatHead(ctx, fx + fw + 2, fy + fh + 2, 10, "#ffffff", "#1c1c1c");
-        drawMiniStar(ctx, fx + fw + 3, fy - 2, 6.5, 3, "#ffd24c", "#1c1c1c");
-      } else if (styleId === "black_cat") {
-        ctx.fillStyle = "#c8e0f8";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#181c24";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#181c24";
-        ctx.font = '700 9.5px "Quicksand", sans-serif';
-        ctx.fillText("Black Cat", fx + 24, fy + 8);
-        drawMiniCatHead(ctx, fx - 2, fy + fh + 2, 11, "#1c2028", "#1c2028");
-        drawMiniStar(ctx, fx + fw + 3, fy + 6, 7.5, 3.5, "#1c2028", "#ffffff");
-        drawMiniStar(ctx, fx - 3, fy + fh * 0.45, 6.5, 3, "#1c2028", "#ffffff");
-      } else if (styleId === "stitch_blue") {
-        ctx.fillStyle = "#b5cde8";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#1b2230";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#ffd55c";
-        ctx.beginPath();
-        ctx.arc(fx + fw + 2, fy + fh + 2, 10.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#1b2230";
-        ctx.stroke();
-        drawMiniStar(ctx, fx + fw + 3, fy - 2, 7.5, 3.5, "#ffcf48", "#d98218");
-        drawMiniHeart(ctx, fx + fw + 2, fy + fh * 0.35, 7, "#ff9ec4", "#1b2230");
-      } else if (styleId === "wink_pink") {
-        ctx.fillStyle = "#f9c6d4";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#221b20";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#d9385a";
-        ctx.font = '700 9.5px "Quicksand", sans-serif';
-        ctx.fillText("WINK~", fx + 44, fy + 8);
-        drawMiniCatHead(ctx, fx - 2, fy - 2, 10, "#fff5f8", "#221b20");
-        drawMiniStar(ctx, fx + fw + 3, fy + fh * 0.65, 7, 3.2, "#ffe066", "#221b20");
-      } else if (styleId === "danger_tape") {
-        ctx.fillStyle = "#263147";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#ffbe2e";
-        ctx.lineWidth = 2.2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#ff859b";
-        ctx.font = '700 8.5px "Montserrat", sans-serif';
-        ctx.fillText("DANGER", fx + fw - 38, fy + 8);
-        ctx.fillText("PASSION", fx + 6, fy + fh + 8);
-        drawMiniHeart(ctx, fx - 3, fy + fh * 0.35, 7.5, "#151821", "#ffbe2e");
-        drawMiniStar(ctx, fx + fw + 3, fy - 2, 7, 3.2, "#ffbe2e", "#151821");
-      } else if (styleId === "skull_check") {
-        ctx.fillStyle = "#69b7e8";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#1c1c24";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#fff8e8";
-        ctx.beginPath();
-        ctx.arc(fx - 2, fy - 2, 10.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#1c1c24";
-        ctx.stroke();
-        drawMiniStar(ctx, fx + fw + 3, fy + fh * 0.7, 7.5, 3.5, "#ff5ca8", "#1c1c24");
-      } else if (styleId === "snoopy_bday") {
-        ctx.fillStyle = "#fff0a8";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#1e1e1e";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#e85d3f";
-        ctx.font = '700 8.5px "Quicksand", sans-serif';
-        ctx.fillText("BIRTHDAY", fx + 24, fy + 8);
-        drawMiniStar(ctx, fx - 3, fy - 2, 7.5, 3.5, "#e34234", "#1e1e1e");
-        drawMiniStar(ctx, fx + fw + 3, fy + fh * 0.55, 7, 3.2, "#4a90d9", "#1e1e1e");
-      } else if (styleId === "yarn_cats") {
-        ctx.fillStyle = "#fff4bd";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#5c4b3b";
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(fx, fy, fw, fh);
-        drawMiniCatHead(ctx, fx + fw * 0.45, fy - 3, 9.5, "#7d8590", "#3a342e");
-        ctx.fillStyle = "#e88a68";
-        ctx.beginPath();
-        ctx.arc(fx - 3, fy + fh * 0.35, 7.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#3a342e";
-        ctx.stroke();
-      } else if (styleId === "music_blue") {
-        ctx.fillStyle = "#9ec8ed";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#3b6fa1";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        drawMiniCatHead(ctx, fx - 2, fy + fh + 2, 10.5, "#b8dcf8", "#222c3a");
-        drawMiniHeart(ctx, fx - 2, fy - 2, 7.5, "#3b82b6", "#ffffff");
-        drawMiniStar(ctx, fx + fw + 3, fy + fh * 0.65, 7, 3.2, "#dff2ff", "#3b6fa1");
-      } else if (styleId === "rock_skull") {
-        ctx.fillStyle = "#f5b5d8";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#1f1c24";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#fff6fa";
-        ctx.beginPath();
-        ctx.arc(fx - 2, fy + fh + 2, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#1f1c24";
-        ctx.stroke();
-        drawMiniStar(ctx, fx + fw + 3, fy + 4, 7, 3.2, "#ffe052", "#1f1c24");
-      } else if (styleId === "chiikawa_pink") {
-        ctx.fillStyle = "#ffd6e4";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#d97a9b";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        drawMiniCatHead(ctx, fx - 2, fy - 2, 10, "#fff2f6", "#4a3840");
-        drawMiniHeart(ctx, fx + fw + 2, fy + fh * 0.45, 7.5, "#ff9ec2", "#6e4756");
-      } else {
-        ctx.fillStyle = "#ffcce0";
-        ctx.fillRect(fx, fy, fw, fh);
-        ctx.strokeStyle = "#b86b88";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(fx, fy, fw, fh);
-        ctx.fillStyle = "#ffbfd6";
-        ctx.beginPath();
-        ctx.ellipse(fx + fw * 0.42, fy - 5, 5.5, 11, -0.22, 0, Math.PI * 2);
-        ctx.ellipse(fx + fw * 0.56, fy - 5, 5.5, 11, 0.22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#8a5268";
-        ctx.stroke();
-        drawMiniHeart(ctx, fx - 3, fy + fh * 0.3, 7.5, "#ffe6f0", "#8a5268");
-      }
-    }
-
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const x = -cw / 2;
       const y = -ch / 2;
@@ -776,19 +622,10 @@
       const scale = Math.max(cw / iw, ch / ih);
       const dw = iw * scale;
       const dh = ih * scale;
-      const styleId = resolveFrameStyle(p.orderIdx);
+      const frameId = resolveFrameId(p.orderIdx);
+      const sprite = loadedFrameSprites.get(frameId);
 
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-      ctx.fillRect(x - 10, y - 10, cw + 20, ch + 20);
-      ctx.restore();
-
-      ctx.save();
-      drawFrameDecoOuter(styleId, x, y, cw, ch);
-      ctx.restore();
-
+      // 1. Ảnh vuông góc nằm dưới lớp khung viền
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, cw, ch);
@@ -796,9 +633,16 @@
       ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
       ctx.restore();
 
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, cw, ch);
+      // 2. Lớp khung viền nằm trên ảnh (sticker/nơ/mép khung có thể khuất nhẹ góc ảnh)
+      const padX = 14;
+      const padY = 18;
+      if (sprite && sprite.width > 0 && sprite.height > 0) {
+        ctx.drawImage(sprite, x - padX, y - padY, cw + padX * 2, ch + padY * 2);
+      } else {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x - 4, y - 4, cw + 8, ch + 8);
+      }
     }
 
     function drawSnowflake6(fl) {
