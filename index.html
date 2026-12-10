@@ -277,6 +277,7 @@
 
     const loadedFrameSprites = new Map();
 
+    // Chỉ xóa nền trắng bệt ở mép ngoài của file khung, giữ nguyên toàn bộ màu và họa tiết của khung
     function processFrameSprite(img) {
       if (!img || !img.width || !img.height) return null;
       const off = document.createElement("canvas");
@@ -294,7 +295,7 @@
 
         const isOuterWhite = (idx) => {
           const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
-          return a > 10 && r >= 238 && g >= 238 && b >= 238;
+          return a > 10 && r >= 242 && g >= 242 && b >= 242;
         };
 
         for (let x = 0; x < w; x++) {
@@ -646,28 +647,7 @@
 
     resetFallingItems();
 
-    // Khung viền trắng răng cưa kiểu tem/bưu thiếp bo quanh ảnh, giữ nguyên màu gốc ảnh
-    function drawScallopedWhiteBorder(ctx, x, y, w, h, step = 8, toothR = 3.2) {
-      ctx.beginPath();
-      for (let px = x; px < x + w; px += step) {
-        const cx = Math.min(x + w, px + step * 0.5);
-        ctx.arc(cx, y, toothR, Math.PI, 0, false);
-      }
-      for (let py = y; py < y + h; py += step) {
-        const cy = Math.min(y + h, py + step * 0.5);
-        ctx.arc(x + w, cy, toothR, -Math.PI * 0.5, Math.PI * 0.5, false);
-      }
-      for (let px = x + w; px > x; px -= step) {
-        const cx = Math.max(x, px - step * 0.5);
-        ctx.arc(cx, y + h, toothR, 0, Math.PI, false);
-      }
-      for (let py = y + h; py > y; py -= step) {
-        const cy = Math.max(y, py - step * 0.5);
-        ctx.arc(x, cy, toothR, Math.PI * 0.5, Math.PI * 1.5, false);
-      }
-      ctx.closePath();
-    }
-
+    // Giữ nguyên màu sắc gốc của ảnh và giữ nguyên màu sắc thật của sprite khung
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const iw = dims.w;
       const ih = dims.h;
@@ -677,40 +657,30 @@
       const frameId = resolveFrameId(p.orderIdx);
       const spriteCanvas = loadedFrameSprites.get(frameId);
 
-      const borderPad = showFrameBorder ? 7 : 0;
+      const borderPad = showFrameBorder ? 8 : 0;
       const outerW = cw + borderPad * 2;
       const outerH = ch + borderPad * 2;
-      const ox = -outerW / 2;
-      const oy = -outerH / 2;
 
-      if (showFrameBorder) {
-        ctx.save();
-        ctx.shadowColor = "rgba(4, 12, 26, 0.58)";
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 4;
-        drawScallopedWhiteBorder(ctx, ox, oy, outerW, outerH, 8.5, 3.0);
-        ctx.fillStyle = "#ffffff";
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Ảnh nằm dưới, giữ nguyên màu gốc
       ctx.save();
       ctx.beginPath();
-      ctx.rect(-cw / 2, -ch / 2, cw, ch);
+      ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 4);
       ctx.clip();
       ctx.drawImage(p.img, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
 
-      // Vẽ thêm nét họa tiết của khung ngoài nếu có
       if (showFrameBorder && spriteCanvas && spriteCanvas.width > 0 && spriteCanvas.height > 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(ox - 4, oy - 4, outerW + 8, outerH + 8);
+        ctx.rect(-outerW / 2 - 4, -outerH / 2 - 4, outerW + 8, outerH + 8);
         ctx.rect(-cw / 2 + 2, -ch / 2 + 2, cw - 4, ch - 4);
         ctx.clip("evenodd");
-        ctx.drawImage(spriteCanvas, ox - 3, oy - 3, outerW + 6, outerH + 6);
+        ctx.drawImage(spriteCanvas, -outerW / 2, -outerH / 2, outerW, outerH);
+        ctx.restore();
+      } else if (showFrameBorder) {
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-cw / 2 - 2, -ch / 2 - 2, cw + 4, ch + 4);
         ctx.restore();
       }
     }
@@ -1187,6 +1157,7 @@
       ctx.restore();
     }
 
+    // Chữ trắng sáng rõ, không vẽ viền/bóng đen làm tối cả cụm chữ
     function drawPyramidText(timeSec) {
       if (timeSec < T_TREE_END) return;
       const elapsed = timeSec - T_TREE_END;
@@ -1208,21 +1179,12 @@
 
         ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
         ctx.globalAlpha = alpha;
-
-        ctx.shadowColor = "rgba(4, 12, 26, 0.96)";
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 2;
-        ctx.lineWidth = Math.max(3, Math.round(lineFontSize * 0.14));
-        ctx.strokeStyle = "rgba(7, 20, 42, 0.88)";
-        ctx.strokeText(lineStr, W * 0.5, ty);
-
-        ctx.shadowBlur = 6;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(lineStr, W * 0.5, ty);
-        ctx.shadowBlur = 0;
+        ctx.shadowColor = "rgba(160, 215, 255, 0.45)";
+        ctx.shadowBlur = 3;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(lineStr, W * 0.5, ty);
       }
 
       ctx.restore();
