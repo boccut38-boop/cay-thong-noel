@@ -43,7 +43,6 @@
       width: 100%;
       height: 100%;
     }
-    /* Thanh tiến trình & nút ngay mép dưới khung canvas như video */
     .stage-overlay-bottom {
       position: absolute;
       left: 0;
@@ -130,7 +129,6 @@
     .action-pills input[type="file"] {
       display: none;
     }
-    /* Thanh nhập tên bên dưới giống giao diện video */
     .bottom-creator {
       background: #0d1626;
       border: 1px solid rgba(170, 215, 255, 0.16);
@@ -230,11 +228,6 @@
     const ctx = canvas.getContext("2d");
     const W = 540, H = 870;
 
-    // Giai đoạn animation giống video:
-    // 0.0 -> 1.6s: Tuyết rơi
-    // 1.6 -> 4.8s: Lộc tuyết dựng cây (dải xoắn ốc + sao đỉnh + hạt cây rỗng giữa)
-    // 4.8 -> 7.2s: Hiện tên của bạn (nổi từ dưới lên & xếp tầng tam giác)
-    // >= 7.2s    : Hoàn tất -> hiện thanh nút "Xem lại / Thêm ảnh rơi / Sửa chữ rơi" & chữ/ảnh rơi tự do
     const T_SNOW_END = 1.6;
     const T_TREE_END = 4.8;
     const T_NAME_END = 7.2;
@@ -269,26 +262,22 @@
 
     let pyramidLines = makePyramidLines(targetName);
 
-    // ==================== CÂY THÔNG RỖNG LÕI Ở GIỮA ====================
-    // Hình nón từ đỉnh y = 0.245*H tới đáy y = 0.745*H
     const TREE_TOP_Y = H * 0.245;
     const TREE_BOT_Y = H * 0.745;
     const TREE_MAX_R = 166;
 
     const coneParticles = [];
     for (let i = 0; i < 2700; i++) {
-      // u: 0 ở đỉnh -> 1 ở đáy
       const u = Math.pow(Math.random(), 0.72);
       const y = TREE_TOP_Y + u * (TREE_BOT_Y - TREE_TOP_Y);
       const outerR = Math.pow(u, 0.92) * TREE_MAX_R;
 
-      // Dựng cây ĐẦY ĐỦ cả bên trong lẫn bên ngoài (từ tâm ra tới vỏ nón)
       const angle = Math.random() * Math.PI * 2;
-      const radialFrac = Math.sqrt(Math.random()); // phân bố đều khắp mặt cắt ngang hình nón
+      const radialFrac = Math.sqrt(Math.random());
       const r3d = outerR * radialFrac;
 
       const x = W * 0.5 + Math.cos(angle) * r3d + (Math.random() - 0.5) * 3.5;
-      const depth = Math.sin(angle); // -1 mặt sau, +1 mặt trước
+      const depth = Math.sin(angle);
       const yProj = y + depth * (outerR * 0.06) + (Math.random() - 0.5) * 3;
 
       coneParticles.push({
@@ -297,16 +286,13 @@
         depth,
         r: Math.random() < 0.32 ? 1.15 : Math.random() < 0.8 ? 1.85 : 2.55,
         phase: Math.random() * Math.PI * 2,
-        // Hạt xuất hiện cuốn theo dải xoắn ốc từ dưới lên trên, hoàn thiện cây trước T_TREE_END
         t0: T_SNOW_END + 0.35 + (1 - u) * 2.0 + Math.random() * 0.4,
       });
     }
 
-    // Dải xoắn ốc lộc tuyết chạy từ chân cây lên tới đỉnh sao (từ T_SNOW_END -> T_SNOW_END + 2.3s)
     const spiralParticles = [];
     const nSpiral = 640;
     for (let i = 0; i < nSpiral; i++) {
-      // p = 0 ở chân cây -> 1 ở đỉnh cây (giống khung 00:05 -> 00:07 trong video)
       const p = i / (nSpiral - 1);
       const u = 1 - p;
       const turns = 4.6;
@@ -322,7 +308,6 @@
       });
     }
 
-    // ==================== TUYẾT RƠI & BÔNG TUYẾT 6 CÁNH ====================
     const snowDots = Array.from({ length: 145 }, () => ({
       x: Math.random() * W,
       y: Math.random() * H * 0.80,
@@ -368,7 +353,6 @@
     }
 
     function spawnFallingPhoto(img, laneIdx, customY = null) {
-      // Chia 4 làn 2 bên cây để dù chọn 1 ảnh hay nhiều ảnh vẫn có nhiều ảnh rơi luân phiên
       const lanes = [W * 0.17, W * 0.83, W * 0.20, W * 0.80];
       const baseX = lanes[laneIdx % lanes.length];
       return {
@@ -429,7 +413,6 @@
       ctx.translate(fl.x, fl.y);
       ctx.rotate(fl.rot);
 
-      // Quầng sáng mềm quanh bông tuyết
       const halo = ctx.createRadialGradient(0, 0, 0.5, 0, 0, fl.size * 1.35);
       halo.addColorStop(0, `rgba(210, 238, 255, ${fl.alpha * 0.28})`);
       halo.addColorStop(1, "rgba(210, 238, 255, 0)");
@@ -442,7 +425,6 @@
       ctx.lineWidth = 1.25;
       ctx.lineCap = "round";
 
-      // Lục giác nhỏ ở tâm tinh thể
       ctx.beginPath();
       for (let k = 0; k < 6; k++) {
         const a = (k * Math.PI) / 3;
@@ -453,7 +435,6 @@
       ctx.closePath();
       ctx.stroke();
 
-      // 6 nhánh chính + nhánh phụ đối xứng
       for (let k = 0; k < 6; k++) {
         ctx.rotate(Math.PI / 3);
         ctx.beginPath();
@@ -477,7 +458,6 @@
     }
 
     function drawHillsAndSnowman(timeSec) {
-      // Đồi tuyết xa (gradient xanh băng sâu)
       const hillFar = ctx.createLinearGradient(0, H * 0.72, 0, H * 0.88);
       hillFar.addColorStop(0, "#567299");
       hillFar.addColorStop(1, "#394f70");
@@ -492,7 +472,6 @@
       ctx.fillStyle = hillFar;
       ctx.fill();
 
-      // Đồi tuyết giữa (ánh sáng sườn trên + bóng xanh dưới)
       const hillMid = ctx.createLinearGradient(0, H * 0.75, 0, H * 0.92);
       hillMid.addColorStop(0, "#a6c2e3");
       hillMid.addColorStop(0.55, "#83a2c9");
@@ -516,14 +495,12 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Người tuyết chân thực trên sườn đồi bên phải
       const sx = W * 0.872;
       const sy = H * 0.772 + 19 * Math.sin(sx * 0.0075 - 0.5) - 3;
       const breath = Math.sin(timeSec * 2.2);
       const bob = 1.2 * breath;
       const tilt = 0.025 * Math.cos(timeSec * 1.7);
 
-      // Bóng đổ trên mặt tuyết
       ctx.save();
       ctx.fillStyle = "rgba(28, 44, 70, 0.36)";
       ctx.beginPath();
@@ -535,7 +512,6 @@
       ctx.translate(sx, sy + bob);
       ctx.rotate(tilt);
 
-      // Cành tay gỗ 2 bên
       ctx.strokeStyle = "#5a3d28";
       ctx.lineCap = "round";
       ctx.lineWidth = 2.4;
@@ -550,7 +526,6 @@
       ctx.lineTo(26, -34);
       ctx.stroke();
 
-      // Thân dưới (khối cầu gradient tuyết + bóng xanh lạnh bên phải/dưới)
       const bodyGrad = ctx.createRadialGradient(-5, -19, 3, 0, -14, 18);
       bodyGrad.addColorStop(0, "#ffffff");
       bodyGrad.addColorStop(0.65, "#dce9f8");
@@ -560,7 +535,6 @@
       ctx.arc(0, -14, 16.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3 cúc than trên bụng
       ctx.fillStyle = "#262f3d";
       [-19, -13, -7].forEach((by) => {
         ctx.beginPath();
@@ -568,7 +542,6 @@
         ctx.fill();
       });
 
-      // Đầu người tuyết
       const headGrad = ctx.createRadialGradient(-4, -41, 2, 0, -37, 13);
       headGrad.addColorStop(0, "#ffffff");
       headGrad.addColorStop(0.7, "#dfeaf7");
@@ -578,7 +551,6 @@
       ctx.arc(0, -37, 11.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Mắt than có đốm phản sáng
       [-4.2, 3.8].forEach((ex) => {
         ctx.fillStyle = "#1c2432";
         ctx.beginPath();
@@ -590,7 +562,6 @@
         ctx.fill();
       });
 
-      // Mũi cà rốt 3D (mặt sáng cam tươi, mặt dưới cam đậm)
       ctx.fillStyle = "#ff8b38";
       ctx.beginPath();
       ctx.moveTo(0, -36.5);
@@ -607,7 +578,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Miệng chấm than nhẹ
       ctx.fillStyle = "#2b3546";
       [-3.5, -1.2, 1.2, 3.5].forEach((mx, i) => {
         const my = -30.2 + (i === 1 || i === 2 ? 0.9 : 0.2);
@@ -616,7 +586,6 @@
         ctx.fill();
       });
 
-      // Khăn len đỏ quấn cổ + đuôi khăn rủ nhẹ
       ctx.fillStyle = "#c92a37";
       ctx.beginPath();
       ctx.roundRect(-11, -28.5, 22, 5.2, 2.5);
@@ -627,7 +596,6 @@
       ctx.roundRect(-7, -25, 6.5, 11.5, 2);
       ctx.fill();
 
-      // Mũ phớt đen có viền ruy băng đỏ & độ nghiêng nhẹ
       ctx.save();
       ctx.translate(0, -47);
       ctx.rotate(-0.06);
@@ -646,7 +614,6 @@
 
       ctx.restore();
 
-      // Đồi tuyết tiền cảnh sát đáy
       const hillFront = ctx.createLinearGradient(0, H * 0.83, 0, H);
       hillFront.addColorStop(0, "#8aa7cc");
       hillFront.addColorStop(1, "#557196");
@@ -668,7 +635,6 @@
       const rOut = 21 * visP * pulse;
       const rIn = 9.0 * visP * pulse;
 
-      // Hào quang nhẹ
       const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rOut * 2.2);
       grad.addColorStop(0, `rgba(225, 246, 255, ${0.62 * visP})`);
       grad.addColorStop(1, "rgba(150, 210, 255, 0)");
@@ -677,7 +643,6 @@
       ctx.arc(cx, cy, rOut * 2.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sao viền sáng rỗng ruột như trong video (00:07 -> 00:11), lấp lánh nhẹ
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
         const ang = -Math.PI / 2 + (i * Math.PI) / 5;
@@ -695,13 +660,11 @@
       ctx.stroke();
     }
 
-    // Lưu danh sách hộp chữ đang hiển thị để làm mờ phần hạt cây ngay sau chữ
     let activeTextBoxes = [];
 
     function getNameLayout() {
       const totalLines = pyramidLines.length;
       const longestLen = Math.max(1, ...pyramidLines.map((s) => s.length));
-      // Tự co giãn cỡ chữ theo độ dài tên để luôn nằm gọn trong thân cây
       let baseSize = totalLines >= 6 ? 32 : 35;
       if (longestLen >= 12) baseSize = Math.min(baseSize, 25);
       else if (longestLen >= 9) baseSize = Math.min(baseSize, 29);
@@ -772,7 +735,6 @@
         const popScale = 0.9 + 0.1 * Math.min(1, age / 0.26);
 
         const lineStr = pyramidLines[idx];
-        // Tầng dưới dài hơn, tự động tinh chỉnh cỡ chữ nhẹ nếu dòng đó dài
         const lineFontSize = lineStr.length > 10
           ? Math.max(21, Math.round(baseSize * (10 / lineStr.length)))
           : baseSize;
@@ -781,7 +743,6 @@
 
         const ty = topY + idx * lineGap + yOffsetRise * (1 - idx / Math.max(1, totalLines));
 
-        // Ghi nhận vùng chữ thực tế (có đệm viền) để làm mờ hạt cây đè lên chữ
         activeTextBoxes.push({
           cx: W * 0.5,
           cy: ty,
@@ -795,7 +756,6 @@
         ctx.scale(popScale, popScale);
         ctx.globalAlpha = alpha;
 
-        // Nền tối mềm sau chữ giúp chữ nổi bật trên cây hạt
         const backGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, Math.max(36, measuredW * 0.62));
         backGrad.addColorStop(0, "rgba(8, 16, 30, 0.72)");
         backGrad.addColorStop(1, "rgba(8, 16, 30, 0)");
@@ -817,11 +777,25 @@
       ctx.restore();
     }
 
+    function getDrawableSize(img) {
+      if (!img) return null;
+      if (typeof img.naturalWidth === "number" && typeof img.naturalHeight === "number") {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          return { w: img.naturalWidth, h: img.naturalHeight };
+        }
+      }
+      if (typeof img.width === "number" && typeof img.height === "number") {
+        if (img.width > 0 && img.height > 0) {
+          return { w: img.width, h: img.height };
+        }
+      }
+      return null;
+    }
+
     function drawFallingWishesAndPhotos(dt, timeSec) {
       if (timeSec < T_NAME_END) return;
       const fadeIn = Math.min(1, (timeSec - T_NAME_END) / 0.6);
 
-      // 1. Chữ chúc rơi từ trên xuống như tuyết (giống 00:14 -> 00:23 trong video)
       ctx.save();
       ctx.font = '600 15.5px "Quicksand", "Montserrat", sans-serif';
       ctx.textAlign = "center";
@@ -832,7 +806,7 @@
           if (w.y >= groundLimitY) {
             w.y = groundLimitY;
             w.landed = true;
-            w.dwellTimer = 1.65; // đợi 1.65s trên mặt tuyết rồi mới mờ dần biến mất
+            w.dwellTimer = 1.65;
             w.fadeTimer = 0.85;
           }
         } else {
@@ -857,7 +831,6 @@
       }
       ctx.restore();
 
-      // 2. Ảnh người dùng thêm vào rơi từ trên xuống hai bên cây, chạm đất rồi mờ dần biến mất như chữ rơi
       const cw = 84, ch = 112;
       const photoGroundY = H * 0.755;
       for (let i = 0; i < fallingPhotos.length; i++) {
@@ -867,7 +840,7 @@
           if (p.y >= photoGroundY) {
             p.y = photoGroundY;
             p.landed = true;
-            p.dwellTimer = 1.35; // dừng nhẹ trên mặt tuyết rồi mới mờ dần
+            p.dwellTimer = 1.35;
             p.fadeTimer = 0.95;
           }
         } else {
@@ -886,7 +859,8 @@
         }
         const curX = p.x + Math.sin(timeSec * p.freq + p.phase) * p.sway;
         const outAlpha = p.landed && p.dwellTimer <= 0 ? Math.max(0, p.fadeTimer / 0.95) : 1.0;
-        if (!p.img || !p.img.complete || p.img.naturalWidth === 0) continue;
+        const dims = getDrawableSize(p.img);
+        if (!dims) continue;
 
         ctx.save();
         ctx.globalAlpha = fadeIn * 0.96 * outAlpha;
@@ -899,12 +873,11 @@
         drawRoundRectPath(ctx, x, y, cw, ch, 12);
         ctx.clip();
 
-        const iw = p.img.naturalWidth, ih = p.img.naturalHeight;
+        const iw = dims.w, ih = dims.h;
         const scale = Math.max(cw / iw, ch / ih);
         const dw = iw * scale, dh = ih * scale;
         ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
 
-        // Viền sáng mảnh bo góc giống trong video
         ctx.strokeStyle = "rgba(225, 242, 255, 0.55)";
         ctx.lineWidth = 1.5;
         drawRoundRectPath(ctx, x, y, cw, ch, 12);
@@ -913,7 +886,6 @@
       }
     }
 
-    // UI Elements
     const progressRow = document.getElementById("progressRow");
     const phaseLabel = document.getElementById("phaseLabel");
     const trackFill = document.getElementById("trackFill");
@@ -948,7 +920,6 @@
 
       updateTimelineUI();
 
-      // Nền trời đêm xanh thẫm
       const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
       skyGrad.addColorStop(0, "#08101e");
       skyGrad.addColorStop(0.75, "#112038");
@@ -956,7 +927,6 @@
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Tuyết rơi nền
       if (fxEnabled) {
         for (const d of snowDots) {
           d.y += d.vy * dt;
@@ -983,12 +953,9 @@
         }
       }
 
-      // Đồi tuyết & người tuyết
       drawHillsAndSnowman(t);
-
       updateActiveTextBoxes(t);
 
-      // Dải xoắn ốc dựng cây (từ dưới lên đỉnh)
       const spiralFade = Math.max(0.16, 1 - Math.max(0, (t - (T_TREE_END - 0.5)) * 0.55));
       for (let i = 0; i < spiralParticles.length; i++) {
         const sp = spiralParticles[i];
@@ -1001,7 +968,6 @@
         ctx.fill();
       }
 
-      // Cây thông hạt dựng đầy đủ trước, rồi làm mờ vùng hạt ngay chỗ chữ xuất hiện
       for (const p of coneParticles) {
         if (p.t0 > t) continue;
         const twinkle = 0.68 + 0.32 * Math.sin(t * 4.5 + p.phase);
@@ -1024,14 +990,11 @@
         ctx.fill();
       }
 
-      // Tên hiện sau khi cây dựng xong, tự căn theo độ dài chữ
       drawPyramidName(t);
 
-      // Ngôi sao trên đỉnh cây (hiện khi dải xoắn chạm đỉnh ~ T_SNOW_END + 2.0s)
       const starP = Math.max(0, Math.min(1, (t - (T_SNOW_END + 1.95)) / 0.65));
       drawStar(W * 0.5, TREE_TOP_Y - 16, t, starP);
 
-      // Chữ chúc & ảnh rơi từ trên xuống sau khi dựng xong cây và tên
       if (fxEnabled) {
         drawFallingWishesAndPhotos(dt, t);
       }
@@ -1039,7 +1002,6 @@
       requestAnimationFrame(loop);
     }
 
-    // Sự kiện điều khiển
     function startNewTree() {
       targetName = document.getElementById("nameInput").value.trim() || "Anh Thư";
       pyramidLines = makePyramidLines(targetName);
@@ -1069,9 +1031,10 @@
     document.getElementById("toggleFxBtn2").onclick = toggleFx;
 
     function compressForSafari(img) {
-      const iw = img.naturalWidth || img.width || 0;
-      const ih = img.naturalHeight || img.height || 0;
-      if (!iw || !ih) return null;
+      const dims = getDrawableSize(img);
+      if (!dims) return null;
+      const iw = dims.w;
+      const ih = dims.h;
       const maxSide = 360;
       const scale = Math.min(1, maxSide / Math.max(iw, ih));
       const tw = Math.max(1, Math.round(iw * scale));
@@ -1187,7 +1150,6 @@
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         recordBtn.textContent = "⬇ Tải video";
       };
-      // Chạy lại từ đầu để quay trọn hiệu ứng dựng cây + tên + chữ/ảnh rơi (đủ thời gian để ảnh rơi hết vòng)
       t = 0;
       resetFallingItems();
       recorder.start();
