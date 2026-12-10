@@ -275,16 +275,19 @@
     let frameModeIdx = 0;
     let showFrameBorder = true;
 
+    // Lưu sprite đã tách nền trắng ngoài + vùng cửa sổ rỗng bên trong nếu có
     const loadedFrameSprites = new Map();
 
-    function keyOutOuterWhite(img) {
-      if (!img || !img.width || !img.height) return img;
+    function processFrameSprite(img) {
+      if (!img || !img.width || !img.height) return { canvas: img, hole: null };
       const off = document.createElement("canvas");
       off.width = img.width;
       off.height = img.height;
       const octx = off.getContext("2d");
-      if (!octx) return img;
+      if (!octx) return { canvas: img, hole: null };
       octx.drawImage(img, 0, 0);
+
+      let hole = null;
       try {
         const imgData = octx.getImageData(0, 0, off.width, off.height);
         const data = imgData.data;
@@ -292,9 +295,9 @@
         const visited = new Uint8Array(w * h);
         const queue = [];
 
-        const isOuterWhite = (idx) => {
+        const isNearWhite = (idx) => {
           const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
-          return a > 10 && r >= 238 && g >= 238 && b >= 238;
+          return a > 10 && r >= 232 && g >= 232 && b >= 232;
         };
 
         for (let x = 0; x < w; x++) {
@@ -312,7 +315,7 @@
           if (p < 0 || p >= w * h || visited[p]) continue;
           visited[p] = 1;
           const px = p * 4;
-          if (!isOuterWhite(px)) continue;
+          if (!isNearWhite(px)) continue;
           data[px + 3] = 0;
 
           const col = p % w;
@@ -323,16 +326,50 @@
           if (row < h - 1) queue.push(p + w);
         }
 
+        // Tìm vùng sáng/nền đặc ở giữa khung làm lỗ đặt ảnh (nếu có)
+        let minX = w, maxX = -1, minY = h, maxY = -1, count = 0;
+        for (let row = Math.floor(h * 0.14); row < Math.ceil(h * 0.86); row++) {
+          for (let col = Math.floor(w * 0.14); col < Math.ceil(w * 0.86); col++) {
+            const px = (row * w + col) * 4;
+            const r = data[px], g = data[px + 1], b = data[px + 2];
+            if (r >= 205 && g >= 205 && b >= 205) {
+              if (col < minX) minX = col;
+              if (col > maxX) maxX = col;
+              if (row < minY) minY = row;
+              if (row > maxY) maxY = row;
+              count++;
+            }
+          }
+        }
+
+        if (count > 250 && maxX > minX + 10 && maxY > minY + 10) {
+          for (let row = minY; row <= maxY; row++) {
+            for (let col = minX; col <= maxX; col++) {
+              const px = (row * w + col) * 4;
+              const r = data[px], g = data[px + 1], b = data[px + 2];
+              if (r >= 195 && g >= 195 && b >= 195) {
+                data[px + 3] = 0;
+              }
+            }
+          }
+          hole = {
+            nx: minX / w,
+            ny: minY / h,
+            nw: (maxX - minX + 1) / w,
+            nh: (maxY - minY + 1) / h,
+          };
+        }
+
         octx.putImageData(imgData, 0, 0);
       } catch (_) {}
-      return off;
+      return { canvas: off, hole };
     }
 
     function loadAllFrameSprites() {
       for (const f of FRAME_SOURCES) {
         const im = new Image();
         im.onload = () => {
-          loadedFrameSprites.set(f.id, keyOutOuterWhite(im));
+          loadedFrameSprites.set(f.id, processFrameSprite(im));
         };
         im.src = f.file;
       }
@@ -397,16 +434,16 @@
     function getCardSizeForImage(dims) {
       if (!dims) return { cw: PHOTO_W, ch: PHOTO_H };
       const aspect = dims.w / dims.h;
-      const maxW = 114;
-      const maxH = 142;
-      const minW = 78;
-      const minH = 84;
+      const maxW = 112;
+      const maxH = 138;
+      const minW = 76;
+      const minH = 82;
       let cw, ch;
       if (aspect >= 1) {
-        cw = Math.min(maxW, Math.max(minW, Math.round(PHOTO_W * 1.02)));
+        cw = Math.min(maxW, Math.max(minW, Math.round(PHOTO_W * 1.0)));
         ch = Math.min(maxH, Math.max(minH, Math.round(cw / Math.min(1.35, Math.max(0.85, aspect)))));
       } else {
-        ch = Math.min(maxH, Math.max(minH, Math.round(PHOTO_H * 0.96)));
+        ch = Math.min(maxH, Math.max(minH, Math.round(PHOTO_H * 0.94)));
         cw = Math.min(maxW, Math.max(minW, Math.round(ch * Math.min(0.95, Math.max(0.68, aspect)))));
       }
       return { cw, ch };
@@ -471,7 +508,7 @@
     ];
 
     const coneParticles = [];
-    for (let i = 0; i < 2900; i++) {
+    for (let i = 0; i < 3100; i++) {
       const u = Math.pow(Math.random(), 0.7);
       const y = TREE_TOP_Y + u * (TREE_BOT_Y - TREE_TOP_Y);
       const outerR = Math.pow(u, 0.92) * TREE_MAX_R;
@@ -482,9 +519,9 @@
 
       const x = W * 0.5 + Math.cos(angle) * r3d + (Math.random() - 0.5) * 3.5;
       const depth = Math.sin(angle);
-      const yProj = y + depth * (outerR * 0.065) + (Math.random() - 0.5) * 3;
+      const yProj = y + depth * (outerR * 0.08) + (Math.random() - 0.5) * 3;
 
-      const isOrnament = Math.random() < 0.09;
+      const isOrnament = Math.random() < 0.1;
       const colorRgb = isOrnament
         ? LIGHT_PALETTE[1 + (i % (LIGHT_PALETTE.length - 1))]
         : LIGHT_PALETTE[0];
@@ -493,7 +530,7 @@
         x,
         y: yProj,
         depth,
-        r: isOrnament ? 2.6 + Math.random() * 0.9 : (Math.random() < 0.32 ? 1.15 : Math.random() < 0.8 ? 1.85 : 2.5),
+        r: isOrnament ? 2.8 + Math.random() * 1.0 : (Math.random() < 0.32 ? 1.15 : Math.random() < 0.8 ? 1.9 : 2.6),
         phase: Math.random() * Math.PI * 2,
         colorRgb,
         isOrnament,
@@ -502,7 +539,7 @@
     }
 
     const spiralParticles = [];
-    const nSpiral = 680;
+    const nSpiral = 720;
     for (let i = 0; i < nSpiral; i++) {
       const p = i / (nSpiral - 1);
       const u = 1 - p;
@@ -513,7 +550,7 @@
       const depth = Math.sin(ang);
       spiralParticles.push({
         x: W * 0.5 + Math.cos(ang) * rad,
-        y: y + depth * 11,
+        y: y + depth * 12,
         depth,
         t0: T_SNOW_END + p * 2.15,
       });
@@ -646,39 +683,64 @@
 
     resetFallingItems();
 
+    // Khung ôm sát theo ảnh + tự canh khớp vùng đặt ảnh nếu khung có cửa sổ
     function drawFramedPhotoCard(p, dims, cw, ch) {
-      const x = -cw / 2;
-      const y = -ch / 2;
       const iw = dims.w;
       const ih = dims.h;
       const scale = Math.max(cw / iw, ch / ih);
       const dw = iw * scale;
       const dh = ih * scale;
       const frameId = resolveFrameId(p.orderIdx);
-      const sprite = loadedFrameSprites.get(frameId);
+      const spriteObj = loadedFrameSprites.get(frameId);
 
-      // 1. Ảnh nằm dưới lớp khung viền
+      if (!showFrameBorder || !spriteObj || !spriteObj.canvas || !spriteObj.canvas.width) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 6);
+        ctx.clip();
+        ctx.drawImage(p.img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
+
+      const hole = spriteObj.hole;
+      let fx, fy, fw, fh, imgX, imgY, imgW, imgH;
+
+      if (hole && hole.nw > 0.15 && hole.nh > 0.15) {
+        imgW = cw;
+        imgH = ch;
+        imgX = -cw / 2;
+        imgY = -ch / 2;
+
+        fw = cw / hole.nw;
+        fh = ch / hole.nh;
+        fx = imgX - hole.nx * fw;
+        fy = imgY - hole.ny * fh;
+      } else {
+        const padX = Math.max(5, Math.round(cw * 0.08));
+        const padY = Math.max(6, Math.round(ch * 0.08));
+        imgW = cw;
+        imgH = ch;
+        imgX = -cw / 2;
+        imgY = -ch / 2;
+        fw = cw + padX * 2;
+        fh = ch + padY * 2;
+        fx = -fw / 2;
+        fy = -fh / 2;
+      }
+
+      const photoScale = Math.max(imgW / iw, imgH / ih);
+      const drawW = iw * photoScale;
+      const drawH = ih * photoScale;
+
       ctx.save();
       ctx.beginPath();
-      ctx.rect(x, y, cw, ch);
+      ctx.rect(imgX, imgY, imgW, imgH);
       ctx.clip();
-      ctx.drawImage(p.img, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh);
+      ctx.drawImage(p.img, imgX + (imgW - drawW) / 2, imgY + (imgH - drawH) / 2, drawW, drawH);
       ctx.restore();
 
-      if (!showFrameBorder) return;
-
-      // 2. Lớp khung viền bám sát kích thước ảnh + viền dự phòng nếu sprite chưa sẵn sàng
-      const padX = Math.max(4, Math.min(8, Math.round(cw * 0.06)));
-      const padY = Math.max(5, Math.min(10, Math.round(ch * 0.06)));
-      if (sprite && sprite.width > 0 && sprite.height > 0) {
-        const fw = cw + padX * 2;
-        const fh = ch + padY * 2;
-        ctx.drawImage(sprite, -fw / 2, -fh / 2, fw, fh);
-      } else {
-        ctx.strokeStyle = "#e8f6ff";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(x - 3, y - 3, cw + 6, ch + 6);
-      }
+      ctx.drawImage(spriteObj.canvas, fx, fy, fw, fh);
     }
 
     function drawSnowflake6(fl) {
@@ -735,13 +797,27 @@
       const cx = W * 0.5;
       const cy = (TREE_TOP_Y + TREE_BOT_Y) * 0.51;
       const pulse = 0.92 + 0.08 * Math.sin(timeSec * 2.6);
-      const aura = ctx.createRadialGradient(cx, cy, 18, cx, cy, 225 * pulse);
-      aura.addColorStop(0, `rgba(115, 192, 255, ${0.14 * visP})`);
-      aura.addColorStop(0.55, `rgba(72, 138, 215, ${0.06 * visP})`);
-      aura.addColorStop(1, "rgba(20, 45, 90, 0)");
-      ctx.fillStyle = aura;
+
+      const outerGlow = ctx.createRadialGradient(cx, cy, 18, cx, cy, 230 * pulse);
+      outerGlow.addColorStop(0, `rgba(115, 192, 255, ${0.18 * visP})`);
+      outerGlow.addColorStop(0.55, `rgba(72, 138, 215, ${0.08 * visP})`);
+      outerGlow.addColorStop(1, "rgba(20, 45, 90, 0)");
+      ctx.fillStyle = outerGlow;
       ctx.beginPath();
       ctx.ellipse(cx, cy, 205 * pulse, 255 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ánh sáng 3D trục giữa cây tạo độ nổi khối
+      const coreGrad = ctx.createLinearGradient(cx, TREE_TOP_Y, cx, TREE_BOT_Y);
+      coreGrad.addColorStop(0, `rgba(210, 242, 255, ${0.22 * visP})`);
+      coreGrad.addColorStop(0.5, `rgba(130, 200, 255, ${0.12 * visP})`);
+      coreGrad.addColorStop(1, `rgba(80, 150, 225, ${0.04 * visP})`);
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx, TREE_TOP_Y - 6);
+      ctx.lineTo(cx - TREE_MAX_R * 0.52, TREE_BOT_Y);
+      ctx.lineTo(cx + TREE_MAX_R * 0.52, TREE_BOT_Y);
+      ctx.closePath();
       ctx.fill();
     }
 
@@ -849,89 +925,92 @@
       ctx.stroke();
 
       const giftSpecs = [
-        { x: W * 0.15, w: 26, h: 22, c: "#e63946", r: "#ffe699", p: 0.2 },
-        { x: W * 0.23, w: 22, h: 19, c: "#2a9d8f", r: "#ffd166", p: 1.1 },
-        { x: W * 0.31, w: 28, h: 24, c: "#3a86ff", r: "#fff3b0", p: 2.0 },
-        { x: W * 0.62, w: 27, h: 22, c: "#f77f00", r: "#fff3b0", p: 0.7 },
-        { x: W * 0.70, w: 24, h: 26, c: "#d62828", r: "#90e0ef", p: 1.6 },
-        { x: W * 0.78, w: 21, h: 18, c: "#43aa8b", r: "#ffe699", p: 2.5 },
+        { x: W * 0.14, w: 26, h: 22, c: "#e63946", r: "#ffe699", p: 0.2 },
+        { x: W * 0.22, w: 22, h: 19, c: "#2a9d8f", r: "#ffd166", p: 1.1 },
+        { x: W * 0.30, w: 28, h: 24, c: "#3a86ff", r: "#fff3b0", p: 2.0 },
+        { x: W * 0.58, w: 27, h: 22, c: "#f77f00", r: "#fff3b0", p: 0.7 },
+        { x: W * 0.66, w: 24, h: 26, c: "#d62828", r: "#90e0ef", p: 1.6 },
+        { x: W * 0.74, w: 21, h: 18, c: "#43aa8b", r: "#ffe699", p: 2.5 },
       ];
       for (const g of giftSpecs) {
         const gy = H * 0.768 + 16 * Math.sin(g.x * 0.0072 - 0.35) + 4 * Math.sin(g.x * 0.016 + 0.8) + 4;
         drawGiftBox(g.x, gy, g.w, g.h, g.c, g.r, timeSec, g.p);
       }
 
-      const sx = W * 0.885;
-      const sy = H * 0.768 + 16 * Math.sin(sx * 0.0072 - 0.35) + 4 * Math.sin(sx * 0.016 + 0.8) - 3;
+      // Người tuyết to hơn & nổi khối 3D rõ nét
+      const sx = W * 0.875;
+      const sy = H * 0.768 + 16 * Math.sin(sx * 0.0072 - 0.35) + 4 * Math.sin(sx * 0.016 + 0.8) - 2;
       const breath = Math.sin(timeSec * 2.2);
-      const bob = 1.2 * breath;
+      const bob = 1.4 * breath;
       const tilt = 0.025 * Math.cos(timeSec * 1.7);
+      const smScale = 1.38;
 
       ctx.save();
-      ctx.fillStyle = "rgba(28, 44, 70, 0.36)";
+      ctx.fillStyle = "rgba(22, 36, 58, 0.44)";
       ctx.beginPath();
-      ctx.ellipse(sx - 4, sy + 2, 23, 6.5, -0.08, 0, Math.PI * 2);
+      ctx.ellipse(sx - 5, sy + 3, 24 * smScale, 7.5 * smScale, -0.08, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.translate(sx, sy + bob);
+      ctx.scale(smScale, smScale);
       ctx.rotate(tilt);
 
       ctx.strokeStyle = "#5a3d28";
       ctx.lineCap = "round";
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(-14, -22);
-      ctx.lineTo(-27, -30);
-      ctx.moveTo(-21, -26);
-      ctx.lineTo(-25, -35);
+      ctx.lineTo(-28, -31);
+      ctx.moveTo(-22, -27);
+      ctx.lineTo(-26, -36);
       ctx.moveTo(14, -22);
-      ctx.lineTo(27, -29);
-      ctx.moveTo(21, -25.5);
-      ctx.lineTo(26, -34);
+      ctx.lineTo(28, -30);
+      ctx.moveTo(22, -26);
+      ctx.lineTo(27, -35);
       ctx.stroke();
 
-      const bodyGrad = ctx.createRadialGradient(-5, -19, 3, 0, -14, 18);
+      const bodyGrad = ctx.createRadialGradient(-5.5, -20, 3, 0, -14, 18);
       bodyGrad.addColorStop(0, "#ffffff");
-      bodyGrad.addColorStop(0.65, "#dce9f8");
-      bodyGrad.addColorStop(1, "#9bb6d6");
+      bodyGrad.addColorStop(0.62, "#dce9f8");
+      bodyGrad.addColorStop(1, "#8faed4");
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.arc(0, -14, 16.5, 0, Math.PI * 2);
+      ctx.arc(0, -14, 17, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#262f3d";
       [-19, -13, -7].forEach((by) => {
         ctx.beginPath();
-        ctx.arc(1.5, by, 1.8, 0, Math.PI * 2);
+        ctx.arc(1.5, by, 1.9, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      const headGrad = ctx.createRadialGradient(-4, -41, 2, 0, -37, 13);
+      const headGrad = ctx.createRadialGradient(-4.5, -42, 2, 0, -37, 13.5);
       headGrad.addColorStop(0, "#ffffff");
-      headGrad.addColorStop(0.7, "#dfeaf7");
-      headGrad.addColorStop(1, "#9eb9d9");
+      headGrad.addColorStop(0.66, "#dfeaf7");
+      headGrad.addColorStop(1, "#94b1d4");
       ctx.fillStyle = headGrad;
       ctx.beginPath();
-      ctx.arc(0, -37, 11.5, 0, Math.PI * 2);
+      ctx.arc(0, -37, 12, 0, Math.PI * 2);
       ctx.fill();
 
       [-4.2, 3.8].forEach((ex) => {
         ctx.fillStyle = "#1c2432";
         ctx.beginPath();
-        ctx.arc(ex, -38.5, 2.0, 0, Math.PI * 2);
+        ctx.arc(ex, -38.5, 2.1, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(ex - 0.6, -39.2, 0.7, 0, Math.PI * 2);
+        ctx.arc(ex - 0.6, -39.2, 0.75, 0, Math.PI * 2);
         ctx.fill();
       });
 
       ctx.fillStyle = "#ff8b38";
       ctx.beginPath();
       ctx.moveTo(0, -36.5);
-      ctx.lineTo(11.5, -34);
+      ctx.lineTo(12, -34);
       ctx.lineTo(0, -32.2);
       ctx.closePath();
       ctx.fill();
@@ -939,7 +1018,7 @@
       ctx.fillStyle = "#c95816";
       ctx.beginPath();
       ctx.moveTo(0, -34.2);
-      ctx.lineTo(11.5, -34);
+      ctx.lineTo(12, -34);
       ctx.lineTo(0, -32.2);
       ctx.closePath();
       ctx.fill();
@@ -948,34 +1027,34 @@
       [-3.5, -1.2, 1.2, 3.5].forEach((mx, i) => {
         const my = -30.2 + (i === 1 || i === 2 ? 0.9 : 0.2);
         ctx.beginPath();
-        ctx.arc(mx, my, 1.05, 0, Math.PI * 2);
+        ctx.arc(mx, my, 1.1, 0, Math.PI * 2);
         ctx.fill();
       });
 
       ctx.fillStyle = "#c92a37";
       ctx.beginPath();
-      ctx.roundRect(-11, -28.5, 22, 5.2, 2.5);
+      ctx.roundRect(-11.5, -28.5, 23, 5.4, 2.5);
       ctx.fill();
 
       ctx.fillStyle = "#e03e4b";
       ctx.beginPath();
-      ctx.roundRect(-7, -25, 6.5, 11.5, 2);
+      ctx.roundRect(-7, -25, 6.8, 12, 2);
       ctx.fill();
 
       ctx.save();
-      ctx.translate(0, -47);
+      ctx.translate(0, -47.5);
       ctx.rotate(-0.06);
       ctx.fillStyle = "#1a202c";
       ctx.beginPath();
-      ctx.ellipse(0, 0, 15.5, 3.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 16, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#222938";
-      ctx.fillRect(-9, -11.5, 18, 11.5);
+      ctx.fillRect(-9.2, -12, 18.4, 12);
       ctx.fillStyle = "#d63845";
-      ctx.fillRect(-9, -3.5, 18, 2.6);
+      ctx.fillRect(-9.2, -3.6, 18.4, 2.8);
       ctx.fillStyle = "#394357";
-      ctx.fillRect(-9, -12, 18, 1.5);
+      ctx.fillRect(-9.2, -12.5, 18.4, 1.6);
       ctx.restore();
 
       ctx.restore();
@@ -1099,14 +1178,15 @@
       return size;
     }
 
+    // Chạy thật từ dưới lên: xuất hiện ở gần đáy/gốc cây và trượt lên vị trí mục tiêu
     function computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur) {
       const targetY = topY + idx * lineGap;
       const lineStart = idx * stepDur;
       const age = Math.max(0, elapsed - lineStart);
-      const slideP = Math.min(1, age / 0.52);
+      const slideP = Math.min(1, age / 0.58);
       const easeOut = 1 - Math.pow(1 - slideP, 3);
-      const startFromY = TREE_BOT_Y + 12;
-      return startFromY + (targetY - startFromY) * easeOut;
+      const startFromY = Math.max(targetY + 85, TREE_BOT_Y - 12);
+      return startFromY - (startFromY - targetY) * easeOut;
     }
 
     function updateActiveTextBoxes(timeSec) {
@@ -1158,12 +1238,23 @@
         const ty = computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur);
 
         ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-        ctx.globalAlpha = alpha * 0.96;
+        ctx.globalAlpha = alpha;
+
+        // Nền bóng tối sắc nét giúp chữ trắng nổi bật trên cụm hạt sáng
+        ctx.shadowColor = "rgba(4, 12, 26, 0.96)";
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 2;
+        ctx.lineWidth = Math.max(3, Math.round(lineFontSize * 0.14));
+        ctx.strokeStyle = "rgba(7, 20, 42, 0.88)";
+        ctx.strokeText(lineStr, W * 0.5, ty);
+
+        ctx.shadowBlur = 6;
         ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = "rgba(155, 218, 255, 0.92)";
-        ctx.shadowBlur = 14;
         ctx.fillText(lineStr, W * 0.5, ty);
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
       }
 
       ctx.restore();
@@ -1281,11 +1372,13 @@
       const treeVisP = Math.max(0, Math.min(1, (t - treeStart) / 0.9));
       drawTreeAura(t, treeVisP);
 
+      // Hạt ánh sáng 3D: depth > 0 là mặt trước, depth < 0 là mặt sau
       for (const pt of coneParticles) {
         if (t < pt.t0) continue;
         const age = t - pt.t0;
         const appear = Math.min(1, age / 0.45);
-        const depthFactor = 0.68 + 0.32 * ((pt.depth + 1) * 0.5);
+        const depthNorm = (pt.depth + 1) * 0.5;
+        const depthFactor = 0.42 + 0.58 * depthNorm;
         const twinkle = pt.isOrnament
           ? 0.84 + 0.16 * Math.sin(t * 3.8 + pt.phase)
           : 0.72 + 0.28 * Math.sin(t * 2.4 + pt.phase);
@@ -1294,7 +1387,7 @@
 
         ctx.fillStyle = `rgba(${pt.colorRgb}, ${Math.min(1, alpha)})`;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r * (0.78 + 0.22 * depthFactor), 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, pt.r * (0.62 + 0.48 * depthNorm), 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1303,14 +1396,15 @@
         if (t < sp.t0) continue;
         const age = t - sp.t0;
         const appear = Math.min(1, age / 0.32);
-        const depthFactor = 0.62 + 0.38 * ((sp.depth + 1) * 0.5);
+        const depthNorm = (sp.depth + 1) * 0.5;
+        const depthFactor = 0.45 + 0.55 * depthNorm;
         const pulse = 0.8 + 0.2 * Math.sin(t * 4.5 - i * 0.18);
         const alpha = appear * depthFactor * pulse;
         if (alpha <= 0.02) continue;
 
         ctx.fillStyle = `rgba(225, 246, 255, ${Math.min(1, alpha)})`;
         ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 1.9 * depthFactor, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, (1.5 + 0.9 * depthNorm), 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1320,6 +1414,7 @@
       updateActiveTextBoxes(t);
       drawPyramidText(t);
 
+      // Chữ Giáng sinh / Merry Christmas rơi từ trên xuống
       if (t >= T_NAME_END) {
         const wishGroundY = H * 0.725;
         const wishVanishY = H * 0.76;
