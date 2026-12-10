@@ -235,7 +235,7 @@
         <div style="font-size:12px; color:#9ec6ec; font-weight:600;" id="photoCountHint">Chưa thêm ảnh</div>
       </div>
       <div class="input-row">
-        <input type="text" id="nameInput" value="Quang Đạo" maxlength="24" placeholder="Nhập tên trên cây..." />
+        <input type="text" id="nameInput" value="" maxlength="24" placeholder="Nhập tên trên cây..." />
         <button id="createBtn">Tạo cây thông</button>
       </div>
     </div>
@@ -377,7 +377,7 @@
     }
     loadAllFrameSprites();
 
-    let targetName = "Quang Đạo";
+    let targetName = "";
     let customWishPool = ["Merry Christmas", "Giáng sinh an lành"];
     let t = 0;
     let lastTime = performance.now();
@@ -388,7 +388,8 @@
     const fallingPhotos = [];
 
     function makePyramidLines(name) {
-      const clean = name.trim().replace(/\s+/g, " ") || "Quang Đạo";
+      const clean = name.trim().replace(/\s+/g, " ");
+      if (!clean) return [];
       const chars = Array.from(clean);
       const lines = [];
       let current = "";
@@ -789,35 +790,32 @@
       ctx.restore();
     }
 
-    // Vệt nón sáng xanh xám mờ dọc thân cây kiểu ảnh 1, giữ nền quanh chữ tối dịu
     function drawTreeAura(timeSec, visP) {
       if (visP <= 0.01) return;
       const cx = W * 0.5;
-      const topTipY = TREE_TOP_Y - 12;
-      const botY = TREE_BOT_Y + 6;
+      const topTipY = TREE_TOP_Y - 14;
+      const botY = TREE_BOT_Y + 12;
 
       ctx.save();
       const coneGrad = ctx.createLinearGradient(cx, topTipY, cx, botY);
-      coneGrad.addColorStop(0, `rgba(92, 134, 178, ${0.22 * visP})`);
-      coneGrad.addColorStop(0.55, `rgba(68, 106, 148, ${0.15 * visP})`);
-      coneGrad.addColorStop(1, `rgba(38, 66, 102, ${0.05 * visP})`);
+      coneGrad.addColorStop(0, `rgba(145, 182, 218, ${0.34 * visP})`);
+      coneGrad.addColorStop(0.55, `rgba(118, 156, 196, ${0.24 * visP})`);
+      coneGrad.addColorStop(1, `rgba(76, 112, 152, ${0.08 * visP})`);
 
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
       ctx.moveTo(cx, topTipY);
-      ctx.lineTo(cx - TREE_MAX_R * 0.68, botY);
-      ctx.lineTo(cx + TREE_MAX_R * 0.68, botY);
+      ctx.lineTo(cx - TREE_MAX_R * 0.62, botY);
+      ctx.lineTo(cx + TREE_MAX_R * 0.62, botY);
       ctx.closePath();
       ctx.fill();
 
-      // Lớp tối dịu vùng lõi chữ để chữ phủ tuyết nổi rõ
-      const coreDark = ctx.createRadialGradient(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 8, cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 125);
-      coreDark.addColorStop(0, `rgba(6, 14, 28, ${0.52 * visP})`);
-      coreDark.addColorStop(0.7, `rgba(6, 14, 28, ${0.24 * visP})`);
-      coreDark.addColorStop(1, "rgba(6, 14, 28, 0)");
+      const coreDark = ctx.createRadialGradient(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 8, cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 115);
+      coreDark.addColorStop(0, `rgba(5, 11, 24, ${0.46 * visP})`);
+      coreDark.addColorStop(1, "rgba(5, 11, 24, 0)");
       ctx.fillStyle = coreDark;
       ctx.beginPath();
-      ctx.ellipse(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 96, 155, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, (TREE_TOP_Y + TREE_BOT_Y) * 0.51, 88, 145, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1134,11 +1132,9 @@
       ctx.restore();
     }
 
-    let activeTextBoxes = [];
-
     function getNameLayout() {
       const totalLines = pyramidLines.length;
-      const longestLen = Math.max(1, Array.from(targetName.trim() || "Quang Đạo").length);
+      const longestLen = Math.max(1, Array.from(targetName.trim()).length);
       const maxBlockH = (TREE_BOT_Y - TREE_TOP_Y) * 0.62;
 
       let baseSize = 34;
@@ -1188,36 +1184,6 @@
       return startFromY + (targetY - startFromY) * easeOut;
     }
 
-    function updateActiveTextBoxes(timeSec) {
-      activeTextBoxes = [];
-      if (timeSec < T_TREE_END) return;
-      const elapsed = timeSec - T_TREE_END;
-      const { totalLines, baseSize, lineGap, topY } = getNameLayout();
-      const stepDur = Math.min(0.32, Math.max(0.11, 2.0 / Math.max(1, totalLines)));
-
-      ctx.save();
-      for (let idx = 0; idx < totalLines; idx++) {
-        const lineStart = idx * stepDur;
-        if (elapsed < lineStart) continue;
-        const age = elapsed - lineStart;
-        const alpha = Math.min(1, age / 0.25);
-        const lineStr = pyramidLines[idx];
-        const lineFontSize = getFittedLineFontSize(lineStr, baseSize);
-        ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-        const measuredW = ctx.measureText(lineStr).width;
-        const ty = computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur);
-        activeTextBoxes.push({
-          x: W * 0.5,
-          y: ty,
-          halfW: measuredW * 0.5 + 10,
-          halfH: lineFontSize * 0.58 + 5,
-          alpha,
-        });
-      }
-      ctx.restore();
-    }
-
-    // Chữ rõ nét có lớp hạt tuyết phủ/bám lên nét chữ kiểu ảnh 2
     const snowCoverCache = new Map();
     const snowCoverOff = document.createElement("canvas");
     snowCoverOff.width = 420;
@@ -1259,7 +1225,7 @@
     }
 
     function drawPyramidText(timeSec) {
-      if (timeSec < T_TREE_END) return;
+      if (pyramidLines.length === 0 || timeSec < T_TREE_END) return;
       const elapsed = timeSec - T_TREE_END;
       const { totalLines, baseSize, lineGap, topY } = getNameLayout();
       const stepDur = Math.min(0.32, Math.max(0.11, 2.0 / Math.max(1, totalLines)));
@@ -1277,23 +1243,24 @@
         const lineFontSize = getFittedLineFontSize(lineStr, baseSize);
         const ty = computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur);
 
-        // Lớp chữ nền sáng vừa phải, không bóng đen tối cụm
         ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
-        ctx.globalAlpha = alpha * 0.88;
-        ctx.fillStyle = "#e6f3ff";
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(6, 14, 28, 0.72)";
+        ctx.strokeText(lineStr, W * 0.5, ty);
+        ctx.fillStyle = "#eef7ff";
         ctx.fillText(lineStr, W * 0.5, ty);
 
-        // Lớp tuyết phủ lấp lánh trên chữ
         const pts = buildSnowCoverForLine(lineStr, lineFontSize);
         for (let i = 0; i < pts.length; i++) {
           const sp = pts[i];
           const jx = Math.cos(timeSec * sp.speed + sp.phase) * sp.driftR;
           const jy = Math.sin(timeSec * sp.speed * 0.85 + sp.phase) * sp.driftR;
-          const tw = 0.72 + 0.28 * Math.sin(timeSec * 4.2 + sp.phase);
+          const tw = 0.7 + 0.3 * Math.sin(timeSec * 4.5 + sp.phase);
           ctx.globalAlpha = alpha * tw;
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
-          ctx.arc(W * 0.5 + sp.ox + jx, ty + sp.oy + jy, sp.r, 0, Math.PI * 2);
+          ctx.arc(W * 0.5 + sp.ox + jx, ty + sp.oy + jy, sp.r * 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -1412,6 +1379,7 @@
       const treeVisP = Math.max(0, Math.min(1, (t - treeStart) / 0.9));
       drawTreeAura(t, treeVisP);
 
+      const hasName = pyramidLines.length > 0;
       for (const pt of coneParticles) {
         if (t < pt.t0) continue;
         const age = t - pt.t0;
@@ -1421,7 +1389,7 @@
         const twinkle = pt.isOrnament
           ? 0.75 + 0.16 * Math.sin(t * 3.8 + pt.phase)
           : 0.58 + 0.22 * Math.sin(t * 2.4 + pt.phase);
-        const nearTextCore = t >= T_TREE_END &&
+        const nearTextCore = hasName && t >= T_TREE_END &&
           Math.abs(pt.x - W * 0.5) < 82 &&
           pt.y > TREE_TOP_Y + 35 &&
           pt.y < TREE_BOT_Y - 30;
@@ -1443,7 +1411,7 @@
         const depthNorm = (sp.depth + 1) * 0.5;
         const depthFactor = 0.36 + 0.46 * depthNorm;
         const pulse = 0.72 + 0.2 * Math.sin(t * 4.5 - i * 0.18);
-        const nearTextCore = t >= T_TREE_END &&
+        const nearTextCore = hasName && t >= T_TREE_END &&
           Math.abs(sp.x - W * 0.5) < 78 &&
           sp.y > TREE_TOP_Y + 35 &&
           sp.y < TREE_BOT_Y - 30;
@@ -1460,7 +1428,6 @@
       const starVisP = Math.max(0, Math.min(1, (t - (T_TREE_END - 0.85)) / 0.65));
       drawStar(W * 0.5, TREE_TOP_Y - 14, t, starVisP);
 
-      updateActiveTextBoxes(t);
       drawPyramidText(t);
 
       if (t >= T_NAME_END) {
@@ -1549,9 +1516,7 @@
     }
 
     document.getElementById("createBtn").addEventListener("click", () => {
-      const val = document.getElementById("nameInput").value.trim();
-      targetName = val || "Quang Đạo";
-      document.getElementById("nameInput").value = targetName;
+      targetName = document.getElementById("nameInput").value.trim();
       restartAnimation();
     });
 
