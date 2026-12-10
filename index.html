@@ -322,6 +322,19 @@
           if (row > 0) queue.push(p - w);
           if (row < h - 1) queue.push(p + w);
         }
+    const padX = Math.floor(w * 0.16);
+    const padY = Math.floor(h * 0.16);
+    for (let row = padY; row < h - padY; row++) {
+      for (let col = padX; col < w - padX; col++) {
+        const px = (row * w + col) * 4;
+        const r = data[px], g = data[px + 1], b = data[px + 2];
+        const isLightGrayCheck =
+          Math.max(r, g, b) - Math.min(r, g, b) <= 14 && r >= 185;
+        if (isNearWhite(px) || isLightGrayCheck) {
+          data[px + 3] = 0;
+        }
+      }
+    }
 
         octx.putImageData(imgData, 0, 0);
       } catch (_) {}
