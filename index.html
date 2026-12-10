@@ -235,7 +235,7 @@
         <div style="font-size:12px; color:#9ec6ec; font-weight:600;" id="photoCountHint">Chưa thêm ảnh</div>
       </div>
       <div class="input-row">
-        <input type="text" id="nameInput" value="Anh Thư" maxlength="24" placeholder="Nhập tên trên cây..." />
+        <input type="text" id="nameInput" value="Quang Đạo" maxlength="24" placeholder="Nhập tên trên cây..." />
         <button id="createBtn">Tạo cây thông</button>
       </div>
     </div>
@@ -250,8 +250,8 @@
     const T_TREE_END = 4.8;
     const T_NAME_END = 7.2;
 
-    const PHOTO_W = 104;
-    const PHOTO_H = 138;
+    const PHOTO_W = 106;
+    const PHOTO_H = 136;
     const PHOTO_GROUND_Y = H * 0.725;
     const PHOTO_AVG_SPEED = 42;
     const PHOTO_STAGGER_Y = 205;
@@ -275,19 +275,18 @@
     let frameModeIdx = 0;
     let showFrameBorder = true;
 
-    // Lưu sprite đã tách nền trắng ngoài + vùng cửa sổ rỗng bên trong nếu có
     const loadedFrameSprites = new Map();
 
+    // Chỉ xóa nền trắng ngoài viền, giữ nguyên toàn bộ phần viền/khung để không làm nhạt ảnh
     function processFrameSprite(img) {
-      if (!img || !img.width || !img.height) return { canvas: img, hole: null };
+      if (!img || !img.width || !img.height) return null;
       const off = document.createElement("canvas");
       off.width = img.width;
       off.height = img.height;
       const octx = off.getContext("2d");
-      if (!octx) return { canvas: img, hole: null };
+      if (!octx) return null;
       octx.drawImage(img, 0, 0);
 
-      let hole = null;
       try {
         const imgData = octx.getImageData(0, 0, off.width, off.height);
         const data = imgData.data;
@@ -295,9 +294,9 @@
         const visited = new Uint8Array(w * h);
         const queue = [];
 
-        const isNearWhite = (idx) => {
+        const isOuterWhite = (idx) => {
           const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
-          return a > 10 && r >= 232 && g >= 232 && b >= 232;
+          return a > 10 && r >= 238 && g >= 238 && b >= 238;
         };
 
         for (let x = 0; x < w; x++) {
@@ -315,7 +314,7 @@
           if (p < 0 || p >= w * h || visited[p]) continue;
           visited[p] = 1;
           const px = p * 4;
-          if (!isNearWhite(px)) continue;
+          if (!isOuterWhite(px)) continue;
           data[px + 3] = 0;
 
           const col = p % w;
@@ -326,43 +325,9 @@
           if (row < h - 1) queue.push(p + w);
         }
 
-        // Tìm vùng sáng/nền đặc ở giữa khung làm lỗ đặt ảnh (nếu có)
-        let minX = w, maxX = -1, minY = h, maxY = -1, count = 0;
-        for (let row = Math.floor(h * 0.14); row < Math.ceil(h * 0.86); row++) {
-          for (let col = Math.floor(w * 0.14); col < Math.ceil(w * 0.86); col++) {
-            const px = (row * w + col) * 4;
-            const r = data[px], g = data[px + 1], b = data[px + 2];
-            if (r >= 205 && g >= 205 && b >= 205) {
-              if (col < minX) minX = col;
-              if (col > maxX) maxX = col;
-              if (row < minY) minY = row;
-              if (row > maxY) maxY = row;
-              count++;
-            }
-          }
-        }
-
-        if (count > 250 && maxX > minX + 10 && maxY > minY + 10) {
-          for (let row = minY; row <= maxY; row++) {
-            for (let col = minX; col <= maxX; col++) {
-              const px = (row * w + col) * 4;
-              const r = data[px], g = data[px + 1], b = data[px + 2];
-              if (r >= 195 && g >= 195 && b >= 195) {
-                data[px + 3] = 0;
-              }
-            }
-          }
-          hole = {
-            nx: minX / w,
-            ny: minY / h,
-            nw: (maxX - minX + 1) / w,
-            nh: (maxY - minY + 1) / h,
-          };
-        }
-
         octx.putImageData(imgData, 0, 0);
       } catch (_) {}
-      return { canvas: off, hole };
+      return off;
     }
 
     function loadAllFrameSprites() {
@@ -376,7 +341,7 @@
     }
     loadAllFrameSprites();
 
-    let targetName = "Anh Thư";
+    let targetName = "Quang Đạo";
     let customWishPool = ["Merry Christmas", "Giáng sinh an lành"];
     let t = 0;
     let lastTime = performance.now();
@@ -387,7 +352,7 @@
     const fallingPhotos = [];
 
     function makePyramidLines(name) {
-      const clean = name.trim().replace(/\s+/g, " ") || "Anh Thư";
+      const clean = name.trim().replace(/\s+/g, " ") || "Quang Đạo";
       const chars = Array.from(clean);
       const lines = [];
       let current = "";
@@ -435,7 +400,7 @@
       if (!dims) return { cw: PHOTO_W, ch: PHOTO_H };
       const aspect = dims.w / dims.h;
       const maxW = 112;
-      const maxH = 138;
+      const maxH = 136;
       const minW = 76;
       const minH = 82;
       let cw, ch;
@@ -683,7 +648,7 @@
 
     resetFallingItems();
 
-    // Khung ôm sát theo ảnh + tự canh khớp vùng đặt ảnh nếu khung có cửa sổ
+    // Vẽ ảnh gốc giữ nguyên màu sắc và bo viền khung trắng có bóng nổi rõ quanh ảnh
     function drawFramedPhotoCard(p, dims, cw, ch) {
       const iw = dims.w;
       const ih = dims.h;
@@ -691,56 +656,44 @@
       const dw = iw * scale;
       const dh = ih * scale;
       const frameId = resolveFrameId(p.orderIdx);
-      const spriteObj = loadedFrameSprites.get(frameId);
+      const spriteCanvas = loadedFrameSprites.get(frameId);
 
-      if (!showFrameBorder || !spriteObj || !spriteObj.canvas || !spriteObj.canvas.width) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 6);
-        ctx.clip();
-        ctx.drawImage(p.img, -dw / 2, -dh / 2, dw, dh);
-        ctx.restore();
-        return;
-      }
-
-      const hole = spriteObj.hole;
-      let fx, fy, fw, fh, imgX, imgY, imgW, imgH;
-
-      if (hole && hole.nw > 0.15 && hole.nh > 0.15) {
-        imgW = cw;
-        imgH = ch;
-        imgX = -cw / 2;
-        imgY = -ch / 2;
-
-        fw = cw / hole.nw;
-        fh = ch / hole.nh;
-        fx = imgX - hole.nx * fw;
-        fy = imgY - hole.ny * fh;
-      } else {
-        const padX = Math.max(5, Math.round(cw * 0.08));
-        const padY = Math.max(6, Math.round(ch * 0.08));
-        imgW = cw;
-        imgH = ch;
-        imgX = -cw / 2;
-        imgY = -ch / 2;
-        fw = cw + padX * 2;
-        fh = ch + padY * 2;
-        fx = -fw / 2;
-        fy = -fh / 2;
-      }
-
-      const photoScale = Math.max(imgW / iw, imgH / ih);
-      const drawW = iw * photoScale;
-      const drawH = ih * photoScale;
+      const borderPad = showFrameBorder ? 7 : 0;
+      const outerW = cw + borderPad * 2;
+      const outerH = ch + borderPad * 2;
 
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(imgX, imgY, imgW, imgH);
-      ctx.clip();
-      ctx.drawImage(p.img, imgX + (imgW - drawW) / 2, imgY + (imgH - drawH) / 2, drawW, drawH);
+      ctx.shadowColor = "rgba(5, 14, 28, 0.55)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 4;
+
+      if (showFrameBorder) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(-outerW / 2, -outerH / 2, outerW, outerH, 8);
+        ctx.fill();
+      }
       ctx.restore();
 
-      ctx.drawImage(spriteObj.canvas, fx, fy, fw, fh);
+      // Vẽ ảnh gốc full màu bên trong
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 4);
+      ctx.clip();
+      ctx.drawImage(p.img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+
+      // Nếu bật viền và có sprite khung sticker thì vẽ phần viền họa tiết bao quanh mép
+      if (showFrameBorder && spriteCanvas && spriteCanvas.width > 0 && spriteCanvas.height > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-outerW / 2 - 4, -outerH / 2 - 4, outerW + 8, outerH + 8);
+        ctx.rect(-cw / 2 + 2, -ch / 2 + 2, cw - 4, ch - 4);
+        ctx.clip("evenodd");
+        ctx.drawImage(spriteCanvas, -outerW / 2 - 3, -outerH / 2 - 3, outerW + 6, outerH + 6);
+        ctx.restore();
+      }
     }
 
     function drawSnowflake6(fl) {
@@ -807,7 +760,6 @@
       ctx.ellipse(cx, cy, 205 * pulse, 255 * pulse, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Ánh sáng 3D trục giữa cây tạo độ nổi khối
       const coreGrad = ctx.createLinearGradient(cx, TREE_TOP_Y, cx, TREE_BOT_Y);
       coreGrad.addColorStop(0, `rgba(210, 242, 255, ${0.22 * visP})`);
       coreGrad.addColorStop(0.5, `rgba(130, 200, 255, ${0.12 * visP})`);
@@ -937,7 +889,6 @@
         drawGiftBox(g.x, gy, g.w, g.h, g.c, g.r, timeSec, g.p);
       }
 
-      // Người tuyết to hơn & nổi khối 3D rõ nét
       const sx = W * 0.875;
       const sy = H * 0.768 + 16 * Math.sin(sx * 0.0072 - 0.35) + 4 * Math.sin(sx * 0.016 + 0.8) - 2;
       const breath = Math.sin(timeSec * 2.2);
@@ -1138,7 +1089,7 @@
 
     function getNameLayout() {
       const totalLines = pyramidLines.length;
-      const longestLen = Math.max(1, Array.from(targetName.trim() || "Anh Thư").length);
+      const longestLen = Math.max(1, Array.from(targetName.trim() || "Quang Đạo").length);
       const maxBlockH = (TREE_BOT_Y - TREE_TOP_Y) * 0.62;
 
       let baseSize = 34;
@@ -1151,7 +1102,7 @@
       else if (totalLines >= 9) baseSize = Math.min(baseSize, 22);
       else if (totalLines >= 7) baseSize = Math.min(baseSize, 26);
 
-      let lineGap = Math.round(baseSize * 1.22);
+      let lineGap = Math.round(baseSize * 1.24);
       if (totalLines > 1 && (totalLines - 1) * lineGap > maxBlockH) {
         lineGap = Math.max(17, Math.floor(maxBlockH / (totalLines - 1)));
         baseSize = Math.min(baseSize, Math.max(14, Math.round(lineGap * 0.84)));
@@ -1178,15 +1129,15 @@
       return size;
     }
 
-    // Chạy thật từ dưới lên: xuất hiện ở gần đáy/gốc cây và trượt lên vị trí mục tiêu
+    // Hiện dần từ trên xuống từng dòng như trong video mẫu
     function computeLineY(idx, totalLines, topY, lineGap, elapsed, stepDur) {
       const targetY = topY + idx * lineGap;
       const lineStart = idx * stepDur;
       const age = Math.max(0, elapsed - lineStart);
-      const slideP = Math.min(1, age / 0.58);
-      const easeOut = 1 - Math.pow(1 - slideP, 3);
-      const startFromY = Math.max(targetY + 85, TREE_BOT_Y - 12);
-      return startFromY - (startFromY - targetY) * easeOut;
+      const slideP = Math.min(1, age / 0.35);
+      const easeOut = 1 - Math.pow(1 - slideP, 2.5);
+      const startFromY = targetY - 14;
+      return startFromY + (targetY - startFromY) * easeOut;
     }
 
     function updateActiveTextBoxes(timeSec) {
@@ -1240,7 +1191,6 @@
         ctx.font = `700 ${lineFontSize}px "Quicksand", "Montserrat", system-ui, sans-serif`;
         ctx.globalAlpha = alpha;
 
-        // Nền bóng tối sắc nét giúp chữ trắng nổi bật trên cụm hạt sáng
         ctx.shadowColor = "rgba(4, 12, 26, 0.96)";
         ctx.shadowBlur = 10;
         ctx.shadowOffsetX = 0;
@@ -1372,7 +1322,6 @@
       const treeVisP = Math.max(0, Math.min(1, (t - treeStart) / 0.9));
       drawTreeAura(t, treeVisP);
 
-      // Hạt ánh sáng 3D: depth > 0 là mặt trước, depth < 0 là mặt sau
       for (const pt of coneParticles) {
         if (t < pt.t0) continue;
         const age = t - pt.t0;
@@ -1414,7 +1363,6 @@
       updateActiveTextBoxes(t);
       drawPyramidText(t);
 
-      // Chữ Giáng sinh / Merry Christmas rơi từ trên xuống
       if (t >= T_NAME_END) {
         const wishGroundY = H * 0.725;
         const wishVanishY = H * 0.76;
@@ -1502,7 +1450,7 @@
 
     document.getElementById("createBtn").addEventListener("click", () => {
       const val = document.getElementById("nameInput").value.trim();
-      targetName = val || "Anh Thư";
+      targetName = val || "Quang Đạo";
       document.getElementById("nameInput").value = targetName;
       restartAnimation();
     });
